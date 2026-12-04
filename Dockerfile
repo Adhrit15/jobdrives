@@ -9,6 +9,8 @@ RUN apt-get update \
 ARG FLUTTER_VERSION=3.50.1
 RUN git clone --depth 1 --branch ${FLUTTER_VERSION} https://github.com/flutter/flutter.git /opt/flutter
 ENV PATH=/opt/flutter/bin:$PATH
+# Render's builder can't change file owners; without this, Flutter's tar extraction fails there.
+ENV TAR_OPTIONS=--no-same-owner
 RUN flutter config --no-analytics --no-cli-animations && flutter precache --web
 WORKDIR /src/mobile
 COPY mobile/pubspec.yaml mobile/pubspec.lock ./
