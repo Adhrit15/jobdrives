@@ -23,6 +23,7 @@ class AppUser {
     this.mustChangePassword = false,
     this.displayName,
     this.companyName,
+    this.profileComplete = true,
   });
 
   final String id;
@@ -33,9 +34,15 @@ class AppUser {
   /// Staff signed in with an admin-issued temporary password; nothing else works until changed.
   final bool mustChangePassword;
 
-  /// Recruiters only.
+  /// The recruiter's name, or the seeker's name once their profile is saved.
   final String? displayName;
+
+  /// Recruiters only.
   final String? companyName;
+
+  /// Seekers: false until onboarding is saved; the app shows nothing else until then.
+  /// Always true for staff.
+  final bool profileComplete;
 
   bool get isStaff => role != Role.seeker;
 
@@ -47,6 +54,19 @@ class AppUser {
         mustChangePassword: json['mustChangePassword'] as bool? ?? false,
         displayName: json['displayName'] as String?,
         companyName: json['companyName'] as String?,
+        profileComplete: json['profileComplete'] as bool? ?? true,
+      );
+
+  /// After the seeker saves their profile.
+  AppUser withProfile(String fullName) => AppUser(
+        id: id,
+        role: role,
+        phone: phone,
+        email: email,
+        mustChangePassword: mustChangePassword,
+        displayName: fullName,
+        companyName: companyName,
+        profileComplete: true,
       );
 
   /// What to show as "signed in as".

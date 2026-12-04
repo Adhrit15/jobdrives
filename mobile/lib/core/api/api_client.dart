@@ -73,6 +73,17 @@ String? apiErrorCode(Object error) {
   return null;
 }
 
+/// Per-field messages from a VALIDATION_FAILED response (`errors: {field: message}`), else empty.
+Map<String, String> apiFieldErrors(Object error) {
+  if (error is DioException) {
+    final data = error.response?.data;
+    if (data is Map && data['errors'] is Map) {
+      return (data['errors'] as Map).map((k, v) => MapEntry(k.toString(), v.toString()));
+    }
+  }
+  return const {};
+}
+
 /// Turns any error into a short message a candidate can act on.
 String friendlyError(Object error) {
   if (error is DioException) {

@@ -74,6 +74,20 @@ class AuthController extends Notifier<AuthState> {
     await _signIn(await _api.changePassword(current.session.accessToken, currentPassword, newPassword));
   }
 
+  /// Updates who is signed in without a new session (e.g. after the seeker saves a profile).
+  void updateUser(AppUser user) {
+    final current = state;
+    if (current is! SignedIn) return;
+    final s = current.session;
+    state = SignedIn(Session(accessToken: s.accessToken, refreshToken: s.refreshToken, user: user));
+  }
+
+  /// The server has already ended every session (account deleted): just forget this one.
+  Future<void> forgetSession() async {
+    state = const SignedOut();
+    await _store.clear();
+  }
+
   Future<void> signOut() async {
     final current = state;
     state = const SignedOut();

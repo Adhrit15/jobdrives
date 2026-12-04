@@ -8,6 +8,8 @@ import '../../features/auth/sign_in_screen.dart';
 import '../../features/auth/staff_sign_in_screen.dart';
 import '../../features/auth/verify_otp_screen.dart';
 import '../../features/home/home_screen.dart';
+import '../../features/profile/onboarding_screen.dart';
+import '../../features/profile/profile_screen.dart';
 import '../auth/auth_controller.dart';
 import '../auth/session.dart';
 
@@ -24,6 +26,11 @@ String? authRedirect(AuthState auth, String location) {
       // A temporary password must be replaced before anything else.
       if (user.mustChangePassword) return location == '/change-password' ? null : '/change-password';
       if (location == '/change-password' && user.isStaff) return null;
+      // Seekers set up their profile before anything else; eligibility needs it.
+      if (!user.isStaff) {
+        if (!user.profileComplete) return location == '/onboarding' ? null : '/onboarding';
+        if (location == '/onboarding') return user.role.homePath;
+      }
       final home = user.role.homePath;
       // Each role may only see its own area.
       return location.startsWith(home) ? null : home;
@@ -49,9 +56,14 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: '/staff-sign-in', builder: (_, _) => const StaffSignInScreen()),
       GoRoute(path: '/change-password', builder: (_, _) => const ChangePasswordScreen()),
+      GoRoute(path: '/onboarding', builder: (_, _) => const OnboardingScreen()),
       GoRoute(path: Role.admin.homePath, builder: (_, _) => const AdminHomeScreen()),
-      for (final role in [Role.seeker, Role.recruiter])
-        GoRoute(path: role.homePath, builder: (_, _) => HomeScreen(role: role)),
+      GoRoute(
+        path: Role.seeker.homePath,
+        builder: (_, _) => const HomeScreen(role: Role.seeker),
+        routes: [GoRoute(path: 'profile', builder: (_, _) => const ProfileScreen())],
+      ),
+      GoRoute(path: Role.recruiter.homePath, builder: (_, _) => const HomeScreen(role: Role.recruiter)),
     ],
   );
 });

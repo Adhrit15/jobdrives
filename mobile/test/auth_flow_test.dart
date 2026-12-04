@@ -54,7 +54,7 @@ void main() {
       await enterCode(tester, FakeAuthApi.validCode);
 
       expect(find.text('Job drives'), findsOneWidget);
-      expect(find.text('+919876543210'), findsOneWidget);
+      expect(find.text('Signed in as +919876543210'), findsOneWidget);
       expect(store.token, 'seeker-refresh');
     });
 

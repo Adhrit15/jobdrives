@@ -6,6 +6,7 @@ import 'package:jobdrive/core/auth/auth_api.dart';
 import 'package:jobdrive/core/auth/session.dart';
 import 'package:jobdrive/core/auth/token_store.dart';
 import 'package:jobdrive/features/admin/admin_api.dart';
+import 'package:jobdrive/features/profile/profile_api.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Builds the error the real API returns (RFC 7807 with a `code`).
@@ -18,8 +19,26 @@ DioException apiError(int status, String code, String detail) {
   );
 }
 
+/// A 400 VALIDATION_FAILED with per-field messages, as the API sends it.
+DioException apiFieldError(Map<String, String> errors) {
+  final req = RequestOptions(path: '/');
+  return DioException(
+    requestOptions: req,
+    type: DioExceptionType.badResponse,
+    response: Response(
+      requestOptions: req,
+      statusCode: 400,
+      data: {'code': 'VALIDATION_FAILED', 'detail': 'Please check the highlighted fields.', 'errors': errors},
+    ),
+  );
+}
+
 Session sessionFor(Role role,
-        {String? phone, String? email, String refresh = 'refresh-1', bool mustChangePassword = false}) =>
+        {String? phone,
+        String? email,
+        String refresh = 'refresh-1',
+        bool mustChangePassword = false,
+        bool profileComplete = true}) =>
     Session(
       accessToken: 'access-${role.name}',
       refreshToken: refresh,
@@ -29,8 +48,9 @@ Session sessionFor(Role role,
         phone: phone,
         email: email,
         mustChangePassword: mustChangePassword,
-        displayName: role == Role.recruiter ? 'Priya Sharma' : null,
+        displayName: role == Role.recruiter ? 'Priya Sharma' : (profileComplete ? 'Ravi Kumar' : null),
         companyName: role == Role.recruiter ? 'Wipro' : null,
+        profileComplete: role != Role.seeker || profileComplete,
       ),
     );
 
@@ -44,6 +64,9 @@ class FakeAuthApi implements AuthApi {
   final List<String> loggedOut = [];
   int refreshCalls = 0;
   Role staffRole = Role.recruiter;
+
+  /// A seeker signing in for the first time has no profile yet.
+  bool seekerProfileComplete = true;
 
   /// Staff login returns a session that must change its temporary password.
   bool staffMustChangePassword = false;
@@ -68,7 +91,8 @@ class FakeAuthApi implements AuthApi {
     if (code != validCode) {
       throw apiError(400, 'OTP_INVALID', 'That code is wrong or has expired. Check it, or ask for a new code.');
     }
-    return sessionFor(Role.seeker, phone: '+919876543210', refresh: 'seeker-refresh');
+    return sessionFor(Role.seeker,
+        phone: '+919876543210', refresh: 'seeker-refresh', profileComplete: seekerProfileComplete);
   }
 
   @override
@@ -107,6 +131,7 @@ Future<void> pumpApp(
   required MemoryTokenStore store,
   double textScale = 1.0,
   AdminApi? adminApi,
+  ProfileApi? profileApi,
   Size size = const Size(360, 640),
 }) async {
   tester.view.physicalSize = size;
@@ -122,6 +147,7 @@ Future<void> pumpApp(
         authApiProvider.overrideWithValue(api),
         tokenStoreProvider.overrideWithValue(store),
         if (adminApi != null) adminApiProvider.overrideWithValue(adminApi),
+        profileApiProvider.overrideWithValue(profileApi ?? FakeProfileApi(stored: FakeProfileApi.ravi)),
       ],
       child: const JobDriveApp(),
     ),
@@ -226,5 +252,97 @@ class FakeAdminApi implements AdminApi {
     final rest = auditEntries.where((e) => before == null || e.id < before).toList();
     final page = rest.take(limit).toList();
     return AuditPage(page, rest.length > limit ? page.last.id : null);
+  }
+}
+
+/// In-memory stand-in for /api/v1/seeker and /api/v1/reference.
+class FakeProfileApi implements ProfileApi {
+  FakeProfileApi({this.stored});
+
+  static const sampleOptions = ProfileOptions(
+    degrees: [CodeOption('BTECH', 'B.Tech', 'UG'), CodeOption('BCOM', 'B.Com', 'UG'), CodeOption('OTHER', 'Other', 'OTHER')],
+    branches: [
+      CodeOption('CSE', 'Computer Science and Engineering'),
+      CodeOption('COMMERCE', 'Commerce'),
+      CodeOption('OTHER', 'Other'),
+    ],
+    cities: [
+      CodeOption('BENGALURU', 'Bengaluru', 'Karnataka'),
+      CodeOption('CHENNAI', 'Chennai', 'Tamil Nadu'),
+      CodeOption('HYDERABAD', 'Hyderabad', 'Telangana'),
+      CodeOption('KOCHI', 'Kochi', 'Kerala'),
+      CodeOption('MUMBAI', 'Mumbai', 'Maharashtra'),
+      CodeOption('PUNE', 'Pune', 'Maharashtra'),
+      CodeOption('NOIDA', 'Noida', 'Uttar Pradesh'),
+      CodeOption('DELHI', 'Delhi', 'Delhi'),
+      CodeOption('KOLKATA', 'Kolkata', 'West Bengal'),
+      CodeOption('OTHER', 'Other'),
+    ],
+    minBatchYear: 1996,
+    maxBatchYear: 2030,
+  );
+
+  static const ravi = SeekerProfile(
+    fullName: 'Ravi Kumar',
+    degreeCode: 'BTECH',
+    degreeName: 'B.Tech',
+    branchCode: 'CSE',
+    branchName: 'Computer Science and Engineering',
+    batchYear: 2025,
+    aggregatePct: 72.5,
+    cityCode: 'BENGALURU',
+    cityName: 'Bengaluru',
+  );
+
+  SeekerProfile? stored;
+  final List<SeekerProfile> saved = [];
+  bool deleted = false;
+
+  /// Set to make the next save or delete fail with this error.
+  Object? nextError;
+
+  Object? _takeError() {
+    final e = nextError;
+    nextError = null;
+    return e;
+  }
+
+  @override
+  Future<ProfileOptions> options() async => sampleOptions;
+
+  @override
+  Future<SeekerProfile?> profile() async => stored;
+
+  @override
+  Future<SeekerProfile> save(SeekerProfile p) async {
+    final e = _takeError();
+    if (e != null) throw e;
+    saved.add(p);
+    String name(List<CodeOption> list, String code) => list.firstWhere((o) => o.code == code).name;
+    const o = sampleOptions;
+    stored = SeekerProfile(
+      fullName: p.fullName,
+      degreeCode: p.degreeCode,
+      degreeName: name(o.degrees, p.degreeCode),
+      degreeOther: p.degreeOther,
+      branchCode: p.branchCode,
+      branchName: name(o.branches, p.branchCode),
+      branchOther: p.branchOther,
+      batchYear: p.batchYear,
+      aggregatePct: p.aggregatePct,
+      cityCode: p.cityCode,
+      cityName: name(o.cities, p.cityCode),
+      cityOther: p.cityOther,
+      experienceMonths: p.experienceMonths,
+      experienceSummary: p.experienceSummary,
+    );
+    return stored!;
+  }
+
+  @override
+  Future<void> deleteAccount() async {
+    final e = _takeError();
+    if (e != null) throw e;
+    deleted = true;
   }
 }
