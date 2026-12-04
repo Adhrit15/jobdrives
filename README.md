@@ -56,6 +56,47 @@ docker compose -f infra/docker-compose.yml down
 ```
 Add `-v` to that command to also delete the data.
 
+## Use it on your phone (same Wi-Fi)
+
+Your phone opens the app in its browser, served from your PC.
+
+1. **Find your PC's Wi-Fi address.** Run `ipconfig` and look for the "Wi-Fi" IPv4 address, for example `192.168.1.8`.
+
+2. **Build the web app** so it calls the backend at that address:
+   ```powershell
+   cd mobile; flutter build web --dart-define=API_BASE_URL=http://192.168.1.8:8080
+   ```
+
+3. **Start the backend** (Git Bash). It must allow the phone's origin, and CV links must use the PC's address:
+   ```bash
+   cd backend && set -a && . ../infra/.env && set +a &&    CORS_ALLOWED_ORIGIN_PATTERNS='http://localhost:[*],http://127.0.0.1:[*],http://192.168.*.*:[*]'    S3_ENDPOINT=http://192.168.1.8:8333 ./gradlew bootRun
+   ```
+
+4. **Serve the app:**
+   ```powershell
+   python -m http.server 5000 --directory mobile/build/web
+   ```
+
+5. **Open it on the phone.** Go to `http://192.168.1.8:5000`. If Windows Firewall asks whether to allow Java and Python on private networks, click **Allow**.
+
+**Sign-in codes on the phone**
+- **Email:** the code goes to Mailpit. Open `http://192.168.1.8:8025` in another phone tab, or on the PC.
+- **Mobile number:** no SMS is sent yet (no SMS provider; see D-17). The code is printed in the backend's window, on a line like `DEV OTP for +91******3210: 123456`.
+- Codes expire after 5 minutes.
+
+**Installing the Android app** needs two changes first: the INTERNET permission in the main manifest, and permission for plain-HTTP traffic. Then run `flutter build apk --dart-define=API_BASE_URL=http://192.168.1.8:8080`. Until then, the browser route above is the quickest.
+
+## Where the credentials are
+
+| Who | How they sign in | Where the details are |
+|---|---|---|
+| Admin | Staff sign-in, email and password | `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` in `infra/.env` (your file, never committed) |
+| Demo recruiter | Staff sign-in | `recruiter@demo.example` / `Demo-Recruiter-2026` (from `infra/demo-seed.sql`, local demo only) |
+| New recruiters | Staff sign-in | The admin creates them. The temporary password is shown **once** on screen, and they must change it at first sign-in |
+| Candidates | Mobile number or email, then a 6-digit code | No password. Email codes are in Mailpit (port 8025). Phone codes are in the backend log |
+| Demo candidates | Email code | `rahul@demo.example`, `sneha@demo.example`, `arjun@demo.example` |
+| Database, S3, JWT secrets | — | `infra/.env` |
+
 ## Tests
 
 ```powershell
