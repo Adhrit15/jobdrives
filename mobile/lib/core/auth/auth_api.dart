@@ -30,6 +30,7 @@ class DioAuthApi implements AuthApi {
       channel: d['channel'] as String,
       expiresInSeconds: (d['expiresInSeconds'] as num).toInt(),
       destination: destination.trim(),
+      demoCode: d['demoCode'] as String?,
     );
   }
 

@@ -18,6 +18,7 @@ import '../../features/recruiter/recruiter_home_screen.dart';
 import '../../features/seeker/drive_detail_screen.dart';
 import '../../features/seeker/notifications_view.dart';
 import '../../features/seeker/seeker_shell.dart';
+import '../widgets/brand.dart';
 import '../auth/auth_controller.dart';
 import '../auth/session.dart';
 
@@ -62,7 +63,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         redirect: (_, state) => state.extra is OtpChallenge ? null : '/sign-in',
         builder: (_, state) => VerifyOtpScreen(challenge: state.extra! as OtpChallenge),
       ),
-      GoRoute(path: '/staff-sign-in', builder: (_, _) => const StaffSignInScreen()),
+      GoRoute(
+        path: '/staff-sign-in',
+        builder: (_, state) =>
+            StaffSignInScreen(prefill: state.extra is DemoAccount ? state.extra! as DemoAccount : null),
+      ),
       GoRoute(path: '/change-password', builder: (_, _) => const ChangePasswordScreen()),
       GoRoute(path: '/onboarding', builder: (_, _) => const OnboardingScreen()),
       GoRoute(path: Role.admin.homePath, builder: (_, _) => const AdminHomeScreen()),

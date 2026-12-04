@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/theme/app_theme.dart';
 import 'drive_models.dart';
 
 enum PillTone { good, warn, bad, info, muted }
@@ -15,15 +16,15 @@ class StatusPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = Theme.of(context).colorScheme;
     final (bg, fg) = switch (tone) {
-      PillTone.good => (const Color(0xFFDDF3E4), const Color(0xFF14532D)),
-      PillTone.warn => (const Color(0xFFFFF1D6), const Color(0xFF7A4B00)),
+      PillTone.good => (Brand.lime, Brand.ink),
+      PillTone.warn => (const Color(0xFFFFE7B8), const Color(0xFF6B4200)),
       PillTone.bad => (s.errorContainer, s.onErrorContainer),
       PillTone.info => (s.primaryContainer, s.onPrimaryContainer),
       PillTone.muted => (s.surfaceContainerHighest, s.onSurfaceVariant),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -69,12 +70,12 @@ class ScoreBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final s = Theme.of(context).colorScheme;
+    // On a charcoal disc in both themes, so lime reads well.
     final color = score >= 70
-        ? const Color(0xFF1B7F4A)
+        ? Brand.lime
         : score >= 40
-        ? const Color(0xFFB7791F)
-        : s.outline;
+        ? const Color(0xFFFFB547)
+        : const Color(0xFF8A8F98);
     // Grows a little with large text, and the number shrinks to fit rather than overflowing the ring.
     final grow = (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(1.0, 1.5);
     return Semantics(
@@ -85,12 +86,20 @@ class ScoreBadge extends StatelessWidget {
         child: Stack(
           alignment: Alignment.center,
           children: [
-            SizedBox.expand(
-              child: CircularProgressIndicator(
-                value: score / 100,
-                strokeWidth: 5,
-                color: color,
-                backgroundColor: s.surfaceContainerHighest,
+            const DecoratedBox(
+              decoration: BoxDecoration(color: Brand.ink, shape: BoxShape.circle),
+              child: SizedBox.expand(),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(3),
+              child: SizedBox.expand(
+                child: CircularProgressIndicator(
+                  value: score / 100,
+                  strokeWidth: 4,
+                  strokeCap: StrokeCap.round,
+                  color: color,
+                  backgroundColor: Brand.inkLine,
+                ),
               ),
             ),
             Padding(
@@ -101,14 +110,59 @@ class ScoreBadge extends StatelessWidget {
                   children: [
                     Text(
                       '$score%',
-                      style: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
+                      style: Theme.of(context).textTheme.labelLarge
+                          ?.copyWith(fontWeight: FontWeight.w900, color: Colors.white),
                     ),
-                    if (overridden) Icon(Icons.edit, size: 10, color: s.onSurfaceVariant),
+                    if (overridden) const Icon(Icons.edit, size: 10, color: Brand.onDarkMuted),
                   ],
                 ),
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The drive's day as a charcoal tile: big lime day number over the month.
+class DateTile extends StatelessWidget {
+  const DateTile({super.key, required this.date});
+
+  final DateTime date;
+
+  static const _months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+
+  @override
+  Widget build(BuildContext context) {
+    final grow = (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(1.0, 1.5);
+    return ExcludeSemantics(
+      child: Container(
+        width: 54 * grow,
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        decoration: BoxDecoration(color: Brand.ink, borderRadius: BorderRadius.circular(14)),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(
+            children: [
+              Text(
+                '${date.day}',
+                textScaler: TextScaler.noScaling,
+                style: TextStyle(color: Brand.lime, fontSize: 24 * grow, fontWeight: FontWeight.w900, height: 1),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                _months[date.month - 1],
+                textScaler: TextScaler.noScaling,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 11 * grow,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1.2,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

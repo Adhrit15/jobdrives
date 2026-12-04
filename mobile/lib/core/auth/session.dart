@@ -95,6 +95,7 @@ class OtpChallenge {
     required this.channel,
     required this.expiresInSeconds,
     required this.destination,
+    this.demoCode,
   });
 
   final String challengeId;
@@ -103,6 +104,9 @@ class OtpChallenge {
 
   /// What the candidate typed, shown back on the code screen.
   final String destination;
+
+  /// Only sent by a server in demo mode (D-68), so testers can sign in without SMS or email.
+  final String? demoCode;
 
   bool get isEmail => channel == 'EMAIL';
 }

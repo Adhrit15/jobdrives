@@ -7,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/api/api_client.dart';
 import '../../core/auth/auth_controller.dart';
 import '../../core/auth/session.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/widgets/brand.dart';
 import '../../core/widgets/form_page.dart';
 
 /// Second sign-in step. On success the router moves the user to their home screen.
@@ -33,6 +35,7 @@ class _VerifyOtpScreenState extends ConsumerState<VerifyOtpScreen> {
   @override
   void initState() {
     super.initState();
+    _code.text = _challenge.demoCode ?? '';
     _startResendTimer();
   }
 
@@ -81,7 +84,7 @@ class _VerifyOtpScreenState extends ConsumerState<VerifyOtpScreen> {
       final next = await ref.read(authControllerProvider.notifier).requestOtp(_challenge.destination);
       setState(() {
         _challenge = next;
-        _code.clear();
+        _code.text = next.demoCode ?? '';
         _info = 'We sent a new code.';
       });
       _startResendTimer();
@@ -107,6 +110,7 @@ class _VerifyOtpScreenState extends ConsumerState<VerifyOtpScreen> {
           'It expires in ${(_challenge.expiresInSeconds / 60).ceil()} minutes.',
           style: text.bodyLarge,
         ),
+        if (_challenge.demoCode != null) ...[const SizedBox(height: 16), _DemoCode(code: _challenge.demoCode!)],
         const SizedBox(height: 24),
         TextField(
           controller: _code,
@@ -133,6 +137,51 @@ class _VerifyOtpScreenState extends ConsumerState<VerifyOtpScreen> {
           child: Text(_secondsLeft > 0 ? 'Resend code in ${_secondsLeft}s' : 'Resend code'),
         ),
       ],
+    );
+  }
+}
+
+/// Public demo only (D-68): the server returns the code instead of sending it.
+class _DemoCode extends StatelessWidget {
+  const _DemoCode({required this.code});
+
+  final String code;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(color: Brand.ink, borderRadius: BorderRadius.circular(18)),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Eyebrow('Demo code', onDark: true),
+                  const SizedBox(height: 4),
+                  Text(
+                    'This test portal shows the code here instead of sending it. We filled it in for you.',
+                    style: text.bodySmall?.copyWith(color: Brand.onDarkMuted),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(color: Brand.lime, borderRadius: BorderRadius.circular(10)),
+              child: Text(
+                code,
+                style: text.titleLarge?.copyWith(color: Brand.ink, letterSpacing: 3, fontWeight: FontWeight.w900),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

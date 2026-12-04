@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/auth/auth_controller.dart';
 import '../../core/widgets/async_view.dart';
+import '../../core/widgets/brand.dart';
 import '../drives/drive_api.dart';
 import '../drives/drive_models.dart';
 import '../drives/drive_widgets.dart';
@@ -63,9 +64,12 @@ class RecruiterHomeScreen extends ConsumerWidget {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
                 children: [
-                  if (user?.displayName != null) Text(user!.displayName!, style: text.titleMedium),
-                  if (user?.companyName != null) Text(user!.companyName!, style: text.bodyLarge),
-                  const SizedBox(height: 12),
+                  if (user?.companyName != null) Eyebrow(user!.companyName!),
+                  if (user?.displayName != null) ...[
+                    const SizedBox(height: 4),
+                    Text(user!.displayName!, style: text.headlineSmall),
+                  ],
+                  const SizedBox(height: 16),
                   AsyncView<List<Drive>>(
                     value: drives,
                     loadingLabel: 'Loading your drives',
@@ -83,7 +87,7 @@ class RecruiterHomeScreen extends ConsumerWidget {
                             children: [
                               for (final d in list)
                                 Card(
-                                  margin: const EdgeInsets.only(bottom: 12),
+                                  clipBehavior: Clip.antiAlias,
                                   child: InkWell(
                                     onTap: () async {
                                       await context.push('/recruiter/drives/${d.id}');
@@ -95,8 +99,12 @@ class RecruiterHomeScreen extends ConsumerWidget {
                                         crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
                                           Row(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
                                             children: [
+                                              DateTile(date: d.date),
+                                              const SizedBox(width: 14),
                                               Expanded(child: Text(d.title, style: text.titleMedium)),
+                                              const SizedBox(width: 8),
                                               StatusPill(
                                                 label: d.status == 'CLOSED' && d.closeReason == 'CAP_REACHED'
                                                     ? 'Full'
@@ -109,9 +117,9 @@ class RecruiterHomeScreen extends ConsumerWidget {
                                               ),
                                             ],
                                           ),
-                                          const SizedBox(height: 6),
+                                          const SizedBox(height: 12),
                                           IconLine(
-                                            icon: Icons.event,
+                                            icon: Icons.schedule,
                                             text: '${formatDate(d.date)} · report by ${formatTime(d.reportingTime)}',
                                           ),
                                           IconLine(

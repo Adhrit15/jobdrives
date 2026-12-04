@@ -3,11 +3,15 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/auth/auth_controller.dart';
+import '../../core/widgets/brand.dart';
 import '../../core/widgets/form_page.dart';
 
 /// Recruiters and admins. Accounts are created by an admin; there is no sign-up.
 class StaffSignInScreen extends ConsumerStatefulWidget {
-  const StaffSignInScreen({super.key});
+  const StaffSignInScreen({super.key, this.prefill});
+
+  /// A demo account picked on the first screen (public demo only).
+  final DemoAccount? prefill;
 
   @override
   ConsumerState<StaffSignInScreen> createState() => _StaffSignInScreenState();
@@ -15,8 +19,8 @@ class StaffSignInScreen extends ConsumerStatefulWidget {
 
 class _StaffSignInScreenState extends ConsumerState<StaffSignInScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _email = TextEditingController();
-  final _password = TextEditingController();
+  late final _email = TextEditingController(text: widget.prefill?.email);
+  late final _password = TextEditingController(text: widget.prefill?.password);
   bool _busy = false;
   bool _obscure = true;
   String? _error;
@@ -90,6 +94,14 @@ class _StaffSignInScreenState extends ConsumerState<StaffSignInScreen> {
         if (_error != null) ...[const SizedBox(height: 16), ErrorBanner(_error!)],
         const SizedBox(height: 24),
         BusyButton(label: 'Sign in', busy: _busy, onPressed: _submit),
+        const SizedBox(height: 24),
+        DemoAccountsCard(
+          accounts: const [demoRecruiter, demoAdmin],
+          onUse: (a) => setState(() {
+            _email.text = a.email;
+            _password.text = a.password ?? '';
+          }),
+        ),
       ],
     );
   }
