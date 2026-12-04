@@ -42,6 +42,12 @@ JDK 21, Docker Desktop, Flutter stable (3.50 or later).
    - **Seeker.** Sign in in a third window with any email address. The code arrives in Mailpit at http://localhost:8025; SMS codes are printed in the backend log. Fill in the profile, upload a PDF CV, open the drive, see your match, and enroll.
    - **Watch it live.** The recruiter's roster shows the new enrollment within a second, with no refresh. From there the recruiter can try Approve (for a drive set to "I approve each"), Announce, and Message.
 
+**Quick demo data.** To skip the admin steps, load the demo company, the demo recruiter and two open drives. The backend must have started at least once. In PowerShell:
+```powershell
+Get-Content infra\demo-seed.sql | docker compose -f infra/docker-compose.yml exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+```
+Then sign in under *Staff sign-in* as `recruiter@demo.example` with the password `Demo-Recruiter-2026`. This is a local demo password only. Screenshots of the running app are in `docs/screenshots/`.
+
 Local consoles: Mailpit http://localhost:8025 · S3 http://localhost:8333
 
 To stop everything: Ctrl+C in the backend and Flutter windows, then:
