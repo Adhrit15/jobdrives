@@ -1,5 +1,5 @@
 # Public demo on Render's free plan (D-68). How to use it: docs/deploy-render.md.
-# Render creates the database, generates the secrets, builds the Dockerfile and gives one https address.
+# Render generates the secrets, builds the Dockerfile and gives one https address. The database is a free Neon one.
 services:
   - type: web
     name: jobdrives-demo
@@ -10,16 +10,10 @@ services:
     dockerContext: .
     healthCheckPath: /actuator/health
     envVars:
-      - key: DB_HOST
-        fromDatabase: { name: jobdrives-db, property: host }
-      - key: DB_PORT
-        fromDatabase: { name: jobdrives-db, property: port }
-      - key: DB_NAME
-        fromDatabase: { name: jobdrives-db, property: database }
-      - key: DB_USER
-        fromDatabase: { name: jobdrives-db, property: user }
-      - key: DB_PASSWORD
-        fromDatabase: { name: jobdrives-db, property: password }
+      # The free Neon PostgreSQL connection string (postgresql://...), pasted when the blueprint is applied.
+      # Kept in Render as a secret, never in the repository (D-69).
+      - key: DATABASE_URL
+        sync: false
       - key: JWT_SECRET
         generateValue: true
       - key: OTP_PEPPER
@@ -43,9 +37,3 @@ services:
       - key: SPRING_DATASOURCE_HIKARI_MAXIMUMPOOLSIZE
         value: "5"
 
-databases:
-  - name: jobdrives-db
-    plan: free
-    region: singapore
-    databaseName: jobdrive
-    user: jobdrive

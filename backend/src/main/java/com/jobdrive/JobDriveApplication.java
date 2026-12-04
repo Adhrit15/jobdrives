@@ -9,6 +9,7 @@ import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 public class JobDriveApplication {
 
 	public static void main(String[] args) {
+		com.jobdrive.config.DatabaseUrl.apply();
 		SpringApplication.run(JobDriveApplication.class, args);
 	}
 

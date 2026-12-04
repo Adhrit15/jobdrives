@@ -139,3 +139,4 @@ Each entry has an ID (D-nn) so code comments and later docs can point to it. Cha
   - the free instance sleeps after 15 minutes idle, so the first visit takes about a minute;
   - Render's free database expires after 30 days unless upgraded;
   - anyone with the demo admin account can change demo data until the next restart.
+- **D-69** The demo database is a free Neon PostgreSQL in Singapore, not Render's free database. Render allows only one free database per account, the account already uses it for another project, and Neon's free database doesn't expire after 30 days. The backend accepts a standard `DATABASE_URL` (`postgresql://user:pass@host/db?sslmode=require`) and turns it into the JDBC settings at startup. Neon's pooled `-pooler` endpoint is switched to the direct one, because Flyway's lock needs a real session.
