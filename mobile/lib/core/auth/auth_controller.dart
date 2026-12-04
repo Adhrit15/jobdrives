@@ -68,6 +68,12 @@ class AuthController extends Notifier<AuthState> {
   Future<void> staffLogin(String email, String password) async =>
       _signIn(await _api.staffLogin(email.trim(), password));
 
+  Future<void> changePassword(String currentPassword, String newPassword) async {
+    final current = state;
+    if (current is! SignedIn) return;
+    await _signIn(await _api.changePassword(current.session.accessToken, currentPassword, newPassword));
+  }
+
   Future<void> signOut() async {
     final current = state;
     state = const SignedOut();

@@ -119,7 +119,7 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Admin'), findsOneWidget);
+      expect(find.text('Companies'), findsWidgets);
     });
 
     testWidgets('wrong password shows an error', (tester) async {

@@ -15,18 +15,38 @@ enum Role {
 }
 
 class AppUser {
-  const AppUser({required this.id, required this.role, this.phone, this.email});
+  const AppUser({
+    required this.id,
+    required this.role,
+    this.phone,
+    this.email,
+    this.mustChangePassword = false,
+    this.displayName,
+    this.companyName,
+  });
 
   final String id;
   final Role role;
   final String? phone;
   final String? email;
 
+  /// Staff signed in with an admin-issued temporary password; nothing else works until changed.
+  final bool mustChangePassword;
+
+  /// Recruiters only.
+  final String? displayName;
+  final String? companyName;
+
+  bool get isStaff => role != Role.seeker;
+
   factory AppUser.fromJson(Map<String, dynamic> json) => AppUser(
         id: json['id'] as String,
         role: Role.parse(json['role'] as String),
         phone: json['phone'] as String?,
         email: json['email'] as String?,
+        mustChangePassword: json['mustChangePassword'] as bool? ?? false,
+        displayName: json['displayName'] as String?,
+        companyName: json['companyName'] as String?,
       );
 
   /// What to show as "signed in as".

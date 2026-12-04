@@ -11,6 +11,9 @@ abstract class AuthApi {
   Future<Session> staffLogin(String email, String password);
   Future<Session> refresh(String refreshToken);
   Future<void> logout(String refreshToken);
+
+  /// Staff only. Returns a fresh session; all other sessions are signed out.
+  Future<Session> changePassword(String accessToken, String currentPassword, String newPassword);
 }
 
 class DioAuthApi implements AuthApi {
@@ -50,8 +53,19 @@ class DioAuthApi implements AuthApi {
     await _dio.post<void>('/api/v1/auth/logout', data: {'refreshToken': refreshToken});
   }
 
-  Future<Session> _session(String path, Map<String, dynamic> body) async {
-    final res = await _dio.post<Map<String, dynamic>>(path, data: body);
+  @override
+  Future<Session> changePassword(String accessToken, String currentPassword, String newPassword) => _session(
+        '/api/v1/me/password',
+        {'currentPassword': currentPassword, 'newPassword': newPassword},
+        accessToken: accessToken,
+      );
+
+  Future<Session> _session(String path, Map<String, dynamic> body, {String? accessToken}) async {
+    final res = await _dio.post<Map<String, dynamic>>(
+      path,
+      data: body,
+      options: accessToken == null ? null : Options(headers: {'Authorization': 'Bearer $accessToken'}),
+    );
     return Session.fromJson(res.data!);
   }
 }
