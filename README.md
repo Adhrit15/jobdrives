@@ -12,6 +12,12 @@ Mobile-first portal where recruiters post walk-in job drives with a hard enrollm
 ## Prerequisites
 JDK 21, Docker Desktop, Flutter stable (3.50 or later).
 
+## Try it now
+
+- **Web, for everyone:** https://jobdrives-demo.onrender.com. It's on a free plan, so the first visit after a quiet spell takes about a minute.
+- **Android app:** [JobDrives-arm64.apk](https://github.com/Adhrit15/jobdrives/releases/download/demo-v1/JobDrives-arm64.apk). For older phones, use [JobDrives-armv7.apk](https://github.com/Adhrit15/jobdrives/releases/download/demo-v1/JobDrives-armv7.apk).
+- **Accounts:** see the table below. The sign-in screens list them too.
+
 ## Put it online for anyone to try (free)
 
 Everything else in this file runs on your PC, so only you can use it. To give other people one public link, deploy the demo to Render's free plan. [docs/deploy-render.md](docs/deploy-render.md) walks through it: push to GitHub, then **New → Blueprint** on Render. The public demo has:
