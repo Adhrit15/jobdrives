@@ -7,18 +7,22 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.jobdrive.auth.MeAssembler;
+
 @RestController
 class MeController {
 
 	private final UserService users;
+	private final MeAssembler me;
 
-	MeController(UserService users) {
+	MeController(UserService users, MeAssembler me) {
 		this.users = users;
+		this.me = me;
 	}
 
 	@GetMapping("/api/v1/me")
 	MeResponse me(@AuthenticationPrincipal Jwt jwt) {
-		return MeResponse.of(users.getActive(UUID.fromString(jwt.getSubject())));
+		return me.of(users.getActive(UUID.fromString(jwt.getSubject())));
 	}
 
 }

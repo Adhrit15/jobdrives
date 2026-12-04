@@ -9,7 +9,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.jobdrive.user.MeResponse;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -24,9 +23,11 @@ import jakarta.validation.constraints.Size;
 class AuthController {
 
 	private final AuthService auth;
+	private final MeAssembler me;
 
-	AuthController(AuthService auth) {
+	AuthController(AuthService auth, MeAssembler me) {
 		this.auth = auth;
+		this.me = me;
 	}
 
 	record OtpRequest(@NotBlank(message = "Enter your mobile number or email") @Size(max = 254) String destination) {
@@ -44,11 +45,8 @@ class AuthController {
 	record RefreshRequest(@NotBlank @Size(max = 200) String refreshToken) {
 	}
 
-	record SessionResponse(String accessToken, long expiresIn, String refreshToken, MeResponse user) {
-		static SessionResponse of(AuthService.SignedIn s) {
-			return new SessionResponse(s.tokens().accessToken(), s.tokens().accessTokenExpiresIn(),
-					s.tokens().refreshToken(), MeResponse.of(s.user()));
-		}
+	private SessionResponse session(AuthService.SignedIn s) {
+		return me.session(s);
 	}
 
 	@PostMapping("/otp/request")
@@ -59,17 +57,17 @@ class AuthController {
 
 	@PostMapping("/otp/verify")
 	SessionResponse verifyOtp(@Valid @RequestBody OtpVerify body, HttpServletRequest req) {
-		return SessionResponse.of(auth.verifyOtp(body.challengeId(), body.code(), req.getRemoteAddr()));
+		return session(auth.verifyOtp(body.challengeId(), body.code(), req.getRemoteAddr()));
 	}
 
 	@PostMapping("/login")
 	SessionResponse staffLogin(@Valid @RequestBody StaffLogin body, HttpServletRequest req) {
-		return SessionResponse.of(auth.staffLogin(body.email(), body.password(), req.getRemoteAddr()));
+		return session(auth.staffLogin(body.email(), body.password(), req.getRemoteAddr()));
 	}
 
 	@PostMapping("/refresh")
 	SessionResponse refresh(@Valid @RequestBody RefreshRequest body) {
-		return SessionResponse.of(auth.refresh(body.refreshToken()));
+		return session(auth.refresh(body.refreshToken()));
 	}
 
 	@PostMapping("/logout")

@@ -16,6 +16,7 @@ import com.jobdrive.auth.token.TokenPair;
 import com.jobdrive.auth.token.TokenService;
 import com.jobdrive.common.ApiException;
 import com.jobdrive.common.ratelimit.RateLimiter;
+import com.jobdrive.company.StaffAccess;
 import com.jobdrive.config.AuthProperties;
 import com.jobdrive.user.User;
 import com.jobdrive.user.UserService;
@@ -36,11 +37,14 @@ public class AuthService {
 	private final PasswordEncoder passwords;
 	private final RateLimiter limiter;
 	private final AuthProperties props;
+	private final StaffAccess staffAccess;
+	private final PasswordChangeService passwordChange;
 	/** Compared against when the email is unknown, so response time doesn't reveal which emails exist. */
 	private final String dummyHash;
 
 	AuthService(OtpService otp, OtpDelivery delivery, UserService users, TokenService tokens,
-			PasswordEncoder passwords, RateLimiter limiter, AuthProperties props) {
+			PasswordEncoder passwords, RateLimiter limiter, AuthProperties props, StaffAccess staffAccess,
+			PasswordChangeService passwordChange) {
 		this.otp = otp;
 		this.delivery = delivery;
 		this.users = users;
@@ -48,6 +52,8 @@ public class AuthService {
 		this.passwords = passwords;
 		this.limiter = limiter;
 		this.props = props;
+		this.staffAccess = staffAccess;
+		this.passwordChange = passwordChange;
 		this.dummyHash = passwords.encode(UUID.randomUUID().toString());
 	}
 
@@ -93,6 +99,7 @@ public class AuthService {
 		User user = found.filter(u -> matches && u.getRole().isStaff())
 			.orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "LOGIN_FAILED", "Wrong email or password."));
 		UserService.ensureActive(user);
+		staffAccess.ensureCanSignIn(user);
 		users.recordLogin(user.getId());
 		log.info("{} {} signed in by password", user.getRole(), user.getId());
 		return new SignedIn(tokens.issue(user), user);
@@ -101,7 +108,15 @@ public class AuthService {
 	public SignedIn refresh(String refreshToken) {
 		TokenService.Rotation rotation = tokens.rotate(refreshToken);
 		User user = users.getActive(rotation.userId());
+		staffAccess.ensureCanSignIn(user);
 		return new SignedIn(tokens.issueInFamily(user, rotation.familyId()), user);
+	}
+
+	public SignedIn changePassword(UUID userId, String currentPassword, String newPassword) {
+		limiter.check("password-change:" + userId, props.rateLimits().loginPerAccount());
+		PasswordChangeService.Changed changed = passwordChange.change(userId, currentPassword, newPassword);
+		log.info("{} {} changed their password", changed.user().getRole(), userId);
+		return new SignedIn(changed.tokens(), changed.user());
 	}
 
 	public void logout(String refreshToken) {

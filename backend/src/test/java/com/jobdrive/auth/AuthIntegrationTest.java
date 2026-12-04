@@ -279,9 +279,8 @@ class AuthIntegrationTest extends IntegrationTest {
 		@Test
 		void adminPassesTheAdminRouteGuard() throws Exception {
 			String access = JsonPath.read(adminSession(), "$.accessToken");
-			// No admin endpoints exist until step 1.2, so getting past security means a 404.
 			mvc.perform(get("/api/v1/admin/companies").header("Authorization", "Bearer " + access))
-				.andExpect(status().isNotFound());
+				.andExpect(status().isOk());
 			mvc.perform(get("/api/v1/seeker/profile").header("Authorization", "Bearer " + access))
 				.andExpect(status().isForbidden());
 		}

@@ -43,6 +43,9 @@ public class User {
 	@Column(name = "last_login_at")
 	private Instant lastLoginAt;
 
+	@Column(name = "must_change_password", nullable = false)
+	private boolean mustChangePassword;
+
 	protected User() {
 	}
 
@@ -75,6 +78,37 @@ public class User {
 	public void recordLogin(Instant now) {
 		this.lastLoginAt = now;
 		this.updatedAt = now;
+	}
+
+	/** Admin-issued password: the owner must replace it at next sign-in. */
+	public void setTemporaryPassword(String hash, Instant now) {
+		requireStaff();
+		this.passwordHash = hash;
+		this.mustChangePassword = true;
+		this.updatedAt = now;
+	}
+
+	/** Password chosen by the owner. */
+	public void changePassword(String hash, Instant now) {
+		requireStaff();
+		this.passwordHash = hash;
+		this.mustChangePassword = false;
+		this.updatedAt = now;
+	}
+
+	public void setStatus(UserStatus status, Instant now) {
+		this.status = status;
+		this.updatedAt = now;
+	}
+
+	private void requireStaff() {
+		if (!role.isStaff()) {
+			throw new IllegalStateException("only staff accounts have passwords");
+		}
+	}
+
+	public boolean isMustChangePassword() {
+		return mustChangePassword;
 	}
 
 	public UUID getId() {

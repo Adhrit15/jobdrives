@@ -99,13 +99,16 @@ public class TokenService {
 
 	private TokenPair issue(User user, UUID familyId, Instant now) {
 		Instant accessExpiry = now.plus(props.accessTokenTtl());
-		JwtClaimsSet claims = JwtClaimsSet.builder()
+		JwtClaimsSet.Builder builder = JwtClaimsSet.builder()
 			.issuer(SecurityConfig.ISSUER)
 			.subject(user.getId().toString())
 			.claim(SecurityConfig.ROLE_CLAIM, user.getRole().name())
 			.issuedAt(now)
-			.expiresAt(accessExpiry)
-			.build();
+			.expiresAt(accessExpiry);
+		if (user.isMustChangePassword()) {
+			builder.claim(SecurityConfig.PASSWORD_CHANGE_CLAIM, true);
+		}
+		JwtClaimsSet claims = builder.build();
 		String access = jwtEncoder
 			.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims))
 			.getTokenValue();

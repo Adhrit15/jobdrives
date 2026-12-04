@@ -2,6 +2,7 @@ package com.jobdrive.user;
 
 import java.time.Clock;
 import java.util.Locale;
+import java.util.Map;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -12,6 +13,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import com.jobdrive.audit.AuditService;
 import com.jobdrive.config.AuthProperties;
 
 /**
@@ -22,14 +24,16 @@ import com.jobdrive.config.AuthProperties;
 class BootstrapAdmin implements ApplicationRunner {
 
 	private static final Logger log = LoggerFactory.getLogger(BootstrapAdmin.class);
-	static final int MIN_PASSWORD_LENGTH = 12;
 
 	private final UserRepository users;
 	private final PasswordEncoder passwords;
 	private final AuthProperties.Bootstrap config;
 	private final Clock clock;
+	private final AuditService audit;
 
-	BootstrapAdmin(UserRepository users, PasswordEncoder passwords, AuthProperties props, Clock clock) {
+	BootstrapAdmin(UserRepository users, PasswordEncoder passwords, AuthProperties props, Clock clock,
+			AuditService audit) {
+		this.audit = audit;
 		this.users = users;
 		this.passwords = passwords;
 		this.config = props.bootstrapAdmin();
@@ -46,11 +50,13 @@ class BootstrapAdmin implements ApplicationRunner {
 			log.warn("No admin exists and BOOTSTRAP_ADMIN_EMAIL/PASSWORD are not set; nobody can create recruiters yet");
 			return;
 		}
-		if (config.password().length() < MIN_PASSWORD_LENGTH) {
-			throw new IllegalStateException("BOOTSTRAP_ADMIN_PASSWORD must be at least " + MIN_PASSWORD_LENGTH + " characters");
+		if (config.password().length() < PasswordPolicy.MIN_LENGTH) {
+			throw new IllegalStateException("BOOTSTRAP_ADMIN_PASSWORD must be at least " + PasswordPolicy.MIN_LENGTH + " characters");
 		}
 		String email = config.email().strip().toLowerCase(Locale.ROOT);
 		User admin = users.save(User.staff(Role.ADMIN, email, passwords.encode(config.password()), clock.instant()));
+		audit.record(AuditService.Actor.SYSTEM, "ADMIN_BOOTSTRAPPED", "USER", admin.getId(), null,
+				Map.of("email", email));
 		log.info("Bootstrap admin created: {}", admin.getId());
 	}
 

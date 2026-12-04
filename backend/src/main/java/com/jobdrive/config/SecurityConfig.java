@@ -24,6 +24,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -42,6 +43,8 @@ public class SecurityConfig {
 
 	public static final String ISSUER = "jobdrive";
 	public static final String ROLE_CLAIM = "role";
+	/** Present (true) while the user still has an admin-issued temporary password. */
+	public static final String PASSWORD_CHANGE_CLAIM = "pwd_change";
 
 	@Bean
 	SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
@@ -56,7 +59,8 @@ public class SecurityConfig {
 				.requestMatchers("/api/v1/recruiter/**").hasRole("RECRUITER")
 				.requestMatchers("/api/v1/seeker/**").hasRole("SEEKER")
 				.anyRequest().authenticated())
-			.oauth2ResourceServer(rs -> rs.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())));
+			.oauth2ResourceServer(rs -> rs.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())))
+			.addFilterAfter(new PasswordChangeRequiredFilter(), BearerTokenAuthenticationFilter.class);
 		return http.build();
 	}
 
