@@ -69,3 +69,11 @@ Each entry has an ID (D-nn) so code comments and later docs can point to it. Cha
 - **D-29** Toolchain on the dev machine:
   - Flutter 3.50.1 stable (Dart 3.14) is installed by git clone at `C:\Users\gande\dev\flutter` and added to the user PATH.
   - The Gradle 9.9.3 distribution was placed in the wrapper cache by hand (checksum verified), because Java on this machine can't reach `release-assets.githubusercontent.com`. Maven Central works normally.
+
+## Added in step 1.1 (auth)
+
+- **D-30** Staff passwords must be at least 12 characters. Bcrypt cost is 12.
+- **D-31** Rate limits key on the direct client IP. Behind a reverse proxy or load balancer, set `server.forward-headers-strategy=framework` at deployment and trust only the proxy. Otherwise every request appears to come from the proxy, and the IP limits would block everyone together.
+- **D-32** On Flutter web (recruiters and admins), the refresh token is kept by `flutter_secure_storage`'s web implementation: encrypted browser storage, readable by scripts on the same origin. That is acceptable for the MVP. Moving to an httpOnly cookie is an option before production. On Android it sits in the Keystore-backed secure storage.
+- **D-33** If the backend can't be reached when the app starts, the app shows the sign-in screen but keeps the saved token, so the next launch restores the session. A proper "offline, retry" screen is planned for the step 1.9 hardening pass.
+- **D-34** OTP failures (wrong code, expired, used, locked) all return one error code, `OTP_INVALID`, so the responses don't help someone guessing codes.
