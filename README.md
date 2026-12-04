@@ -12,6 +12,19 @@ Mobile-first portal where recruiters post walk-in job drives with a hard enrollm
 ## Prerequisites
 JDK 21, Docker Desktop, Flutter stable (3.50 or later).
 
+## Put it online for anyone to try (free)
+
+Everything else in this file runs on your PC, so only you can use it. To give other people one public link, deploy the demo to Render's free plan. [docs/deploy-render.md](docs/deploy-render.md) walks through it: push to GitHub, then **New → Blueprint** on Render. The public demo has:
+- **A single address.** The web app and the API come from one server.
+- **Codes on screen.** Sign-in codes appear on the screen, so testers don't need real SMS or email.
+- **Ready-made accounts:**
+
+| Who | Sign in with | Password or code |
+|---|---|---|
+| Job seeker | `seeker@demo.example`, or any email or mobile number | Shown on screen |
+| Recruiter | `recruiter@demo.example` (staff sign-in) | `Demo-Recruiter-2026` |
+| Admin | `admin@demo.example` (staff sign-in) | `Demo-Admin-2026` |
+
 ## Run it on your PC (about 10 minutes)
 
 1. **Start the services.** Postgres, S3 storage and the mail catcher run in Docker. Docker Desktop must be running.

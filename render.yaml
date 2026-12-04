@@ -1,0 +1,51 @@
+# Public demo on Render's free plan (D-68). How to use it: docs/deploy-render.md.
+# Render creates the database, generates the secrets, builds the Dockerfile and gives one https address.
+services:
+  - type: web
+    name: jobdrives-demo
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: DB_HOST
+        fromDatabase: { name: jobdrives-db, property: host }
+      - key: DB_PORT
+        fromDatabase: { name: jobdrives-db, property: port }
+      - key: DB_NAME
+        fromDatabase: { name: jobdrives-db, property: database }
+      - key: DB_USER
+        fromDatabase: { name: jobdrives-db, property: user }
+      - key: DB_PASSWORD
+        fromDatabase: { name: jobdrives-db, property: password }
+      - key: JWT_SECRET
+        generateValue: true
+      - key: OTP_PEPPER
+        generateValue: true
+      # Demo only: codes appear on screen, demo accounts are public and reset at every start.
+      - key: DEMO_MODE
+        value: "true"
+      - key: STORAGE_TYPE
+        value: DATABASE
+      - key: OTP_SMS_SENDER
+        value: LOG
+      - key: OTP_EMAIL_SENDER
+        value: LOG
+      - key: FORWARD_HEADERS_STRATEGY
+        value: native
+      - key: CORS_ALLOWED_ORIGIN_PATTERNS
+        value: https://*.onrender.com
+      # Testers share the demo seeker address, so allow more codes per address than production.
+      - key: JOBDRIVE_AUTH_RATELIMITS_OTPPERDESTINATION_CAPACITY
+        value: "30"
+      - key: SPRING_DATASOURCE_HIKARI_MAXIMUMPOOLSIZE
+        value: "5"
+
+databases:
+  - name: jobdrives-db
+    plan: free
+    region: singapore
+    databaseName: jobdrive
+    user: jobdrive

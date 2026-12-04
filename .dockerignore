@@ -1,0 +1,15 @@
+.git
+.claude
+dist
+docs
+infra
+**/.env
+backend/.gradle
+backend/build
+mobile/build
+mobile/.dart_tool
+mobile/android
+mobile/ios
+mobile/windows
+mobile/linux
+mobile/macos
