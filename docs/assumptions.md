@@ -1,0 +1,71 @@
+# Decisions and assumptions
+
+Status: agreed on 2026-12-04. The product owner accepted the proposed defaults and asked for choices "a company like Wipro would make" where no default was given.
+Each entry has an ID (D-nn) so code comments and later docs can point to it. Change an entry only by editing this file in a commit that says why.
+
+## Scope and phases
+
+- **D-01** Phase 1 is accepted on MVP acceptance criteria 1–5. Criteria 6 (manual approval) and 7 (announcements and query threads) are accepted at the end of Phase 2, where those features are built.
+- **D-02** Multi-company platform from day one: one platform ADMIN creates companies and recruiter accounts. Company-level admins are Phase 3.
+- **D-03** Seekers cannot withdraw in Phase 1. Withdrawal arrives with the waitlist in Phase 2, and a withdrawal from a cap-closed drive reopens it.
+
+## Cap and enrollment
+
+- **D-04** The enrollment cap is per drive. Role `openings` are informational: they help the recruiter and are shown to seekers, but no per-role cap is enforced.
+- **D-05** A seeker holds at most one active enrollment (PENDING, CONFIRMED or WAITLISTED) per drive, for one role. This is enforced by a partial unique index.
+- **D-06** Editing an OPEN drive:
+  - Title, description, venue, date and time, and FAQs can be edited freely.
+  - The cap can be raised, or lowered no further than the current `active_count`.
+  - Roles and eligibility rules are locked once the first enrollment exists.
+  - Every edit is audited.
+- **D-07** An OPEN drive closes automatically at its reporting time on the drive date (`close_reason = CUTOFF`), as well as at cap (`CAP_REACHED`) or when a recruiter closes it (`MANUAL`).
+- **D-08** All times are stored in UTC (`timestamptz`) and the drive date and time are entered and shown in the drive's time zone, default `Asia/Kolkata`.
+
+## Profile and eligibility
+
+- **D-09** Onboarding adds two optional fields: `experience_months` (default 0) and `experience_summary` (up to 500 characters). Freshers enter 0.
+- **D-10** Degrees and branches come from controlled code lists seeded by migration (Indian entry-level hiring: B.E., B.Tech, BCA, B.Sc, B.Com, BBA, BA, MCA, M.Tech, M.Sc, MBA, Diploma × CSE, IT, ECE, EEE, Mech, Civil, …), each with an `OTHER` code. Admins can add codes later.
+- **D-11** Aggregate is a percentage from 0 to 100 with 2 decimals. CGPA is not converted; the form hint tells candidates to convert using their university's formula.
+- **D-12** Location is a city from a seeded list of Indian cities plus `OTHER`. The browse "location" filter uses the drive's venue city.
+
+## Scoring (see /docs/scoring.md, written in step 1.6)
+
+- **D-13** If a role has no preferred skills, no keywords or a minimum experience of 0, that component's weight is shared out across the others in proportion, so the score always ranges from 0 to 100. A minimum experience of 0 counts as full experience fit rather than being dropped.
+- **D-14** Keyword overlap is the fraction of distinct role title and description keywords (lower-cased, stop-words removed, words under 3 characters dropped, no stemming in v1) that appear in the CV text.
+- **D-15** The skill taxonomy v1 is drafted by the developer (about 80 entry-level IT, BPO and general skills with aliases) and reviewed by the product owner before step 1.4 is accepted.
+
+## Authentication
+
+- **D-16** Seekers log in with an OTP sent to their phone or email. Recruiters and admins log in with email and password (bcrypt). No public recruiter sign-up exists. The first admin is created from env vars at startup when no admin exists.
+- **D-17** OTP delivery uses a pluggable `OtpSender` port. **Free for now:**
+  - In local dev, a `LOG` sender prints the code to the backend log.
+  - An `EMAIL` sender sends through SMTP. Locally that is Mailpit (a free, self-hosted Docker image) at http://localhost:8025.
+  - The production SMS and email providers will be chosen at deployment. Candidates: Firebase Phone Auth, MSG91, AWS SES/SNS.
+- **D-18** Any email domain is accepted; it is not limited to college domains, because many walk-in candidates have already graduated.
+- **D-19** JWT: access tokens last 15 minutes and are signed HS256 with Spring's built-in Nimbus support. Refresh tokens last 30 days, are rotated on each use, stored hashed, and reuse of an old one revokes the whole token family.
+- **D-20** OTPs are 6 digits, stored as an HMAC-SHA256 with a server pepper, expire in 5 minutes, and allow at most 5 verify attempts. Requests are limited to 3 per destination per 15 minutes and 20 per IP per hour.
+
+## Privacy
+
+- **D-21** A CV is retained for 12 months after the later of its upload and the seeker's last enrollment. A nightly job deletes expired CV files and their extracted text.
+- **D-22** "Delete my profile":
+  - Active enrollments are cancelled (status `WITHDRAWN`, which frees their slots).
+  - Past enrollments are anonymised: the seeker's identity is removed, while drive statistics and the audit trail are kept.
+  - The CV file and its text are hard-deleted, and the user is soft-deleted with personal data cleared.
+
+## Infrastructure and tooling
+
+- **D-23** One backend instance for now. The in-memory STOMP broker and the in-memory rate limiter are enough at this scale. Before scaling out we switch to a STOMP broker relay (RabbitMQ) and a shared limiter (Postgres- or Redis-backed).
+- **D-24** Backend build: Gradle (Kotlin DSL) via the wrapper, **Spring Boot 4.2** (Spring Framework 7), Java 21. This deliberately departs from the brief's "Spring Boot 3": as of 2026-12, Initializr no longer offers 3.x and 3.5 is out of free support. The product owner approved the switch on 2026-12-04.
+- **D-25** Clients: seekers on Android (Flutter), recruiters and admins on Flutter web (responsive). Nothing that blocks iOS later.
+- **D-26** Git: local commits only until a remote is provided. A GitHub Actions workflow will be added once a remote exists.
+- **D-27** Approved non-core dependencies:
+  - Backend: AWS SDK v2 S3, Bucket4j, springdoc-openapi, Firebase Admin SDK (Phase 2).
+  - Flutter: flutter_riverpod, go_router, dio, flutter_secure_storage, file_picker, stomp_dart_client, intl, firebase_messaging (Phase 2).
+  - Models are hand-written (no freezed or json_serializable codegen).
+  - Infra: Mailpit (local SMTP sink).
+  - `material_ui`: the Flutter team's package that replaces the deprecated `package:flutter/material.dart` from Flutter 3.47 on. It is the official Material library, not a third-party one.
+- **D-28** Local S3 storage is **SeaweedFS**, not MinIO. MinIO stopped publishing community Docker images, and no MinIO tag could be pulled on 2026-12-04. SeaweedFS is Apache-2.0, free and S3-compatible. The backend uses only the standard S3 API through AWS SDK v2, so production can use any S3 provider (AWS S3, Cloudflare R2, a self-built MinIO) by changing `S3_ENDPOINT` alone.
+- **D-29** Toolchain on the dev machine:
+  - Flutter 3.50.1 stable (Dart 3.14) is installed by git clone at `C:\Users\gande\dev\flutter` and added to the user PATH.
+  - The Gradle 9.9.3 distribution was placed in the wrapper cache by hand (checksum verified), because Java on this machine can't reach `release-assets.githubusercontent.com`. Maven Central works normally.

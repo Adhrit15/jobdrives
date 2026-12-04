@@ -1,0 +1,21 @@
+# Secrets: never commit real env files
+.env
+*.env
+!.env.example
+infra/.env
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.iml
+
+# Backend
+backend/.gradle/
+backend/build/
+backend/bin/
+backend/out/
+
+# CVs or fixtures uploaded during manual testing
+uploads/
