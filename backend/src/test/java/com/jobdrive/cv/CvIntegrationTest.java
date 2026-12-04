@@ -27,7 +27,7 @@ import com.jobdrive.support.AuthTestConfig;
 import com.jobdrive.support.IntegrationTest;
 import com.jobdrive.taxonomy.SkillTagger;
 
-class CvIntegrationTest extends IntegrationTest {
+public class CvIntegrationTest extends IntegrationTest {
 
 	@Autowired
 	AuthTestConfig.MemoryCvStorage storage;
@@ -44,7 +44,7 @@ class CvIntegrationTest extends IntegrationTest {
 		token = Api.read(seekerSession(randomMobile()), "$.accessToken");
 	}
 
-	static byte[] pdf(String... lines) throws Exception {
+	public static byte[] pdf(String... lines) throws Exception {
 		try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
 			PDPage page = new PDPage();
 			doc.addPage(page);

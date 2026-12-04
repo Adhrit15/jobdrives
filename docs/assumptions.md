@@ -111,3 +111,11 @@ Each entry has an ID (D-nn) so code comments and later docs can point to it. Cha
 - **D-50** Skills come from a fixed taxonomy (`taxonomy/skills.v1.yaml`, 82 skills) matched as whole words, ignoring case ("java" does not match "JavaScript"; "c++" and "c#" keep their symbols). Ambiguous everyday words ("go", "r", "spring") only match through unambiguous phrases. A tag the seeker removes is kept hidden so a re-upload doesn't bring it back; seekers may add up to 60 tags by hand.
 - **D-51** Scanned or image-only CVs are accepted (no OCR in the MVP); the app says no text was found and asks for skills by hand.
 - **D-52** `url_launcher` (a Flutter team package) was added to open the signed CV link; `file_picker`, `stomp_dart_client` and `intl` were approved earlier.
+
+## Steps 1.5 and 1.6: drives, eligibility, match
+- **D-53** Refines D-06: roles and eligibility rules are locked once a drive is **published** (not at the first enrollment), so every seeker is judged against the same rules. Title, description, venue, date and time, cap (not below the active count) and FAQs stay editable; approval mode only while nobody is enrolled. To change roles, close the drive and create a new one.
+- **D-54** Any recruiter of the drive's company can manage it (a hiring team shares drives). Another company's drive answers 404, so its existence isn't revealed.
+- **D-55** Drive times are entered in Asia/Kolkata (D-08). The cap must be at least the sum of role openings; at most 10 roles, 30 FAQs and 20 required plus 20 preferred skills per role. Every role needs at least one required skill so the score has a base.
+- **D-56** Drives are created as drafts and published explicitly. Drafts are invisible to seekers and can be deleted; published drives can only be closed. A recruiter can reopen a manually closed drive before its reporting time; raising the cap reopens a drive that closed because it was full.
+- **D-57** The profile match is shown only after a CV is uploaded (brief: "with a CV, sorts and filters by match %"). Seekers without a CV still see eligibility and every drive, sorted by date.
+- **D-58** Closed drives drop out of the browse list but stay reachable by link for seekers already enrolled.
