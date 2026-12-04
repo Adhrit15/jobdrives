@@ -28,6 +28,8 @@ Every error is RFC 7807 `application/problem+json` with a stable `code` the app 
 | `EMAIL_IN_USE` | 409 | An account with that email exists |
 | `NAME_INVALID` / `EMAIL_INVALID` | 400 | Name with no letters or digits; malformed email |
 | `NOT_FOUND` | 404 | The company or recruiter doesn't exist |
+| `PROFILE_NOT_FOUND` | 404 | The seeker hasn't saved a profile yet |
+| `MALFORMED_REQUEST` | 400 | The body isn't valid JSON or a value has the wrong type |
 | `CONFLICT` | 409 | Clashed with existing data; retry |
 | `RATE_LIMITED` | 429 | Too many attempts; the `Retry-After` header gives the wait in seconds |
 | `OTP_DELIVERY_FAILED` | 503 | The SMS or email provider is down |
@@ -83,7 +85,7 @@ Seekers sign in with a one-time code. Recruiters and admins sign in with email a
 ```
 
 ### `GET /me` (any signed-in user)
-→ `200` the `user` object above. For staff it also has `mustChangePassword`; for recruiters `displayName`, `companyId`, `companyName`.
+→ `200` the `user` object above. For staff it also has `mustChangePassword`; for recruiters `displayName`, `companyId`, `companyName`. For seekers `profileComplete` (false until onboarding is saved) and `displayName` (the profile name). Sessions carry the same object.
 
 ### `POST /me/password` (staff)
 ```json
@@ -92,6 +94,38 @@ Seekers sign in with a one-time code. Recruiters and admins sign in with email a
 → `200` new session with `mustChangePassword: false`. Every other session of this user is signed out. Rate-limited like login.
 
 While a staff member still has an admin-issued temporary password, their access token carries `pwd_change: true`, and every other endpoint returns `403 PASSWORD_CHANGE_REQUIRED`.
+
+## Seeker profile
+
+### `GET /reference/profile-options` (any signed-in user)
+→ `200` `{degrees: [{code, name, group}], branches: [...], cities: [...], batchYears: {min, max}}`. `group` is a degree's level (`SCHOOL`, `DIPLOMA`, `UG`, `PG`) or a city's state. Only active codes are listed; every list ends with `OTHER`. Cached privately for an hour.
+
+### `GET /seeker/profile` (seeker)
+→ `200` profile, or `404 PROFILE_NOT_FOUND` before onboarding.
+
+### `PUT /seeker/profile` (seeker)
+```json
+{
+  "fullName": "Ravi Kumar",
+  "degreeCode": "BTECH", "degreeOther": null,
+  "branchCode": "CSE",   "branchOther": null,
+  "batchYear": 2025,
+  "aggregatePct": 72.5,
+  "cityCode": "OTHER",   "cityOther": "Hosur",
+  "experienceMonths": 18,
+  "experienceSummary": "Voice support at a BPO"
+}
+```
+→ `200` the saved profile, with `degreeName`, `branchName`, `cityName` and `updatedAt` added. Creates the profile on first save and replaces it after that.
+
+Rules (failures return `400 VALIDATION_FAILED` with `errors: {field: message}`):
+- `fullName` 1–80 characters with at least one letter; spaces are tidied.
+- Codes must be active entries of their list. With `OTHER`, the matching `*Other` text (up to 60 characters) is required; otherwise it is ignored.
+- `batchYear` within `batchYears` from the options; `aggregatePct` 0–100 with at most 2 decimals.
+- `experienceMonths` 0–600 (default 0); `experienceSummary` up to 500 characters, optional.
+
+### `DELETE /seeker/account` (seeker)
+→ `204`. Erases the profile, clears the phone and email, marks the account deleted and signs out every device. Later calls with the old tokens get `401 REFRESH_INVALID`. Signing in again with the same number starts a new account.
 
 ## Admin
 
@@ -108,7 +142,7 @@ All under `/api/v1/admin`, ADMIN only. Every change is written to the audit log 
 | `POST /recruiters/{id}/reset-password` | | `{recruiter, temporaryPassword}`. The old password stops working and they are signed out |
 | `GET /audit?entityType=&entityId=&actorId=&before=&limit=` | | `{items: [...], nextBefore}`, newest first. Pass `nextBefore` as `before` for the next page; `limit` is 1–200 (default 50) |
 
-Audit entry: `{id, at, actorId, actorRole, action, entityType, entityId, before, after, requestId}`. Actions so far: `ADMIN_BOOTSTRAPPED`, `COMPANY_CREATED`, `COMPANY_UPDATED`, `RECRUITER_CREATED`, `RECRUITER_DISABLED`, `RECRUITER_ENABLED`, `RECRUITER_PASSWORD_RESET`, `PASSWORD_CHANGED`. The table is append-only: a database trigger rejects `UPDATE` and `DELETE`.
+Audit entry: `{id, at, actorId, actorRole, action, entityType, entityId, before, after, requestId}`. Actions so far: `ADMIN_BOOTSTRAPPED`, `COMPANY_CREATED`, `COMPANY_UPDATED`, `RECRUITER_CREATED`, `RECRUITER_DISABLED`, `RECRUITER_ENABLED`, `RECRUITER_PASSWORD_RESET`, `PASSWORD_CHANGED`, `SEEKER_ACCOUNT_DELETED`. The table is append-only: a database trigger rejects `UPDATE` and `DELETE`.
 
 ## Route guards
 

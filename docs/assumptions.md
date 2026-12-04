@@ -86,3 +86,20 @@ Each entry has an ID (D-nn) so code comments and later docs can point to it. Cha
 - **D-38** A disabled recruiter's current access token keeps working until it expires (at most 15 minutes), because tokens aren't checked against the database on every request. Their refresh tokens are revoked immediately. If that window is too long, a per-request status check can be added at the cost of one lookup per request.
 - **D-39** Company names must be unique ignoring case and punctuation ("Wipro Ltd." clashes with "wipro ltd"), because each name maps to a unique slug.
 - **D-40** Audit entries never contain passwords, password hashes, OTPs or tokens. They record who, what, when, the request id, and the before and after values of changed fields.
+
+## Added in step 1.3 (seeker profile)
+
+- **D-41** Code lists as seeded in `V4__seeker_profiles.sql`:
+  - Degrees include Class 12 (HSC / PUC), because many BPO walk-in drives accept it.
+  - Branches include "General / no specialisation" for degrees such as B.Com or B.A.
+  - About 50 Indian cities, mostly IT and BPO hubs.
+  - Choosing "Other" in any list requires a short description (up to 60 characters). The description is shown to recruiters, but eligibility only compares codes: a role accepts "Other" only if the recruiter includes it (decided in steps 1.5 and 1.6).
+- **D-42** Batch year means the year of passing (expected year for current students). Accepted range: from 30 years before the current year to 4 years after, in Indian time.
+- **D-43** A seeker must save a profile before using the rest of the app: the app keeps them on onboarding until `profileComplete` is true. The server will also require a profile at enrollment (step 1.7).
+- **D-44** Profile edits are not written to the audit log. They hold personal data that "delete my account" must erase, and the audit log is append-only. Account deletion is audited with the user id and status only.
+- **D-45** "Delete my account":
+  - It is immediate: no grace period and no new OTP, but the app asks the seeker to type DELETE first.
+  - The profile is removed and the user row is kept (status `DELETED`, phone and email cleared) so later references stay valid. Every session is revoked, and the deleted account's remaining access token is refused by the profile and `/me` endpoints.
+  - Signing in again with the same phone or email creates a new, empty account.
+  - Steps 1.4 and 1.7 extend it with CV deletion and enrollment withdrawal or anonymisation (D-22).
+- **D-46** Names are 1 to 80 characters, must contain at least one letter (any script), and have runs of spaces collapsed. The phone number or email used to sign in can't be changed from the profile in the MVP.
