@@ -3,6 +3,7 @@ package com.jobdrive.cv;
 import java.net.URI;
 import java.time.Duration;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
@@ -20,6 +21,7 @@ import software.amazon.awssdk.services.s3.presigner.S3Presigner;
  * SeaweedFS to AWS S3, Cloudflare R2 or MinIO is a change of {@code S3_ENDPOINT} (D-28).
  */
 @Component
+@ConditionalOnProperty(name = "jobdrive.storage.type", havingValue = "S3", matchIfMissing = true)
 class S3CvStorage implements CvStorage, AutoCloseable {
 
 	private final S3Client s3;

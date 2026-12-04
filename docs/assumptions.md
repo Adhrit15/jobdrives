@@ -130,3 +130,12 @@ Each entry has an ID (D-nn) so code comments and later docs can point to it. Cha
 - **D-65** Query threads are per enrollment and visible to every recruiter of the drive's company (D-54). Announcements go to PENDING, CONFIRMED and WAITLISTED enrollees; seekers see a drive's announcements once they have enrolled in it.
 - **D-66** Score overrides need a reason; the original score is kept. Overrides, shortlists, approvals, rejections, promotions, withdrawals, reconfirmation requests and CV views are all written to the audit log.
 - **D-67** The Android app accepts plain HTTP only when it is built with `JOBDRIVE_ALLOW_HTTP=true` (a manifest placeholder for `usesCleartextTraffic`). That is for testing on a phone against a PC on the same Wi-Fi. Normal builds are HTTPS-only. The release APK is signed with the debug key for side-loading; a Play Store build needs its own upload key, kept outside the repo.
+- **D-68** Public demo. One Render web service (free plan) runs the Docker image, which serves both the API and the Flutter web app from one address. Render's free PostgreSQL is the database. `DEMO_MODE=true` does three things:
+  - the OTP response carries the code, so testers can sign in without SMS or email;
+  - published demo accounts (`admin@demo.example`, `recruiter@demo.example`, `seeker@demo.example`) and three open drives are recreated at every start, with dates moved forward and passwords reset;
+  - startup is refused under the `prod` profile.
+
+  With no object storage on the free plan, `STORAGE_TYPE=DATABASE` keeps CV bytes in a `cv_blobs` table. They are served only through an HMAC-signed link that expires after `signed-url-ttl` (5 minutes), the same rule as S3 presigned URLs. Trade-offs, all acceptable for a sample:
+  - the free instance sleeps after 15 minutes idle, so the first visit takes about a minute;
+  - Render's free database expires after 30 days unless upgraded;
+  - anyone with the demo admin account can change demo data until the next restart.

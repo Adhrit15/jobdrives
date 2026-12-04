@@ -2,7 +2,8 @@ spring:
   application:
     name: jobdrive-backend
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/jobdrive}
+    # DB_URL wins; otherwise built from parts (Render gives host, port and name separately).
+    url: ${DB_URL:jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:jobdrive}}
     username: ${DB_USER:jobdrive}
     password: ${DB_PASSWORD:}
   jpa:
@@ -46,6 +47,8 @@ jobdrive:
       email: ${BOOTSTRAP_ADMIN_EMAIL:}
       password: ${BOOTSTRAP_ADMIN_PASSWORD:}
   storage:
+    # S3 (default) or DATABASE (free demo hosting without object storage, D-68)
+    type: ${STORAGE_TYPE:S3}
     endpoint: ${S3_ENDPOINT:http://localhost:8333}
     region: ${S3_REGION:us-east-1}
     bucket: ${S3_BUCKET:jobdrive-cvs}
@@ -58,6 +61,9 @@ jobdrive:
   push:
     sender: ${PUSH_SENDER:LOG}
     fcm-service-account-file: ${FCM_SERVICE_ACCOUNT_FILE:}
+  # D-68: public demo mode. Never turn on for real users.
+  demo:
+    enabled: ${DEMO_MODE:false}
   cv:
     max-bytes: 5242880
     max-text-chars: 200000
@@ -66,6 +72,10 @@ jobdrive:
     retention-cron: "0 30 2 * * *"
 
 server:
+  # Hosting platforms (Render) say which port to listen on.
+  port: ${PORT:8080}
+  # "native" behind a hosting proxy (Render), so rate limits see the real client address.
+  forward-headers-strategy: ${FORWARD_HEADERS_STRATEGY:none}
   error:
     include-stacktrace: never
 

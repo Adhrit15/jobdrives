@@ -60,10 +60,19 @@ public class SecurityConfig {
 				.requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
 				.requestMatchers("/api/v1/recruiter/**").hasRole("RECRUITER")
 				.requestMatchers("/api/v1/seeker/**").hasRole("SEEKER")
+				// CVs kept in the database (demo, D-68): the link itself is signed and expires.
+				.requestMatchers(HttpMethod.GET, "/api/v1/files/cv").permitAll()
+				// The Flutter web app, when this server also hosts it (D-68). Everything else needs a token.
+				.requestMatchers(SecurityConfig::isWebAppFile).permitAll()
 				.anyRequest().authenticated())
 			.oauth2ResourceServer(rs -> rs.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())))
 			.addFilterAfter(new PasswordChangeRequiredFilter(), BearerTokenAuthenticationFilter.class);
 		return http.build();
+	}
+
+	private static boolean isWebAppFile(jakarta.servlet.http.HttpServletRequest req) {
+		String path = req.getRequestURI().substring(req.getContextPath().length());
+		return HttpMethod.GET.matches(req.getMethod()) && !path.startsWith("/api/") && !path.startsWith("/actuator");
 	}
 
 	private static JwtAuthenticationConverter jwtAuthenticationConverter() {

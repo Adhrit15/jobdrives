@@ -6,6 +6,8 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -18,6 +20,7 @@ import com.jobdrive.common.ApiException;
 import com.jobdrive.common.ratelimit.RateLimiter;
 import com.jobdrive.company.StaffAccess;
 import com.jobdrive.config.AuthProperties;
+import com.jobdrive.config.DemoProperties;
 import com.jobdrive.user.User;
 import com.jobdrive.user.UserService;
 
@@ -41,10 +44,12 @@ public class AuthService {
 	private final PasswordChangeService passwordChange;
 	/** Compared against when the email is unknown, so response time doesn't reveal which emails exist. */
 	private final String dummyHash;
+	private final boolean demo;
 
 	AuthService(OtpService otp, OtpDelivery delivery, UserService users, TokenService tokens,
 			PasswordEncoder passwords, RateLimiter limiter, AuthProperties props, StaffAccess staffAccess,
-			PasswordChangeService passwordChange) {
+			PasswordChangeService passwordChange, DemoProperties demo) {
+		this.demo = demo.enabled();
 		this.otp = otp;
 		this.delivery = delivery;
 		this.users = users;
@@ -57,7 +62,9 @@ public class AuthService {
 		this.dummyHash = passwords.encode(UUID.randomUUID().toString());
 	}
 
-	public record OtpRequested(UUID challengeId, String channel, long expiresInSeconds) {
+	/** {@code demoCode} is only filled in demo mode (D-68), so testers can sign in without SMS or email. */
+	@JsonInclude(JsonInclude.Include.NON_NULL)
+	public record OtpRequested(UUID challengeId, String channel, long expiresInSeconds, String demoCode) {
 	}
 
 	public record SignedIn(TokenPair tokens, User user) {
@@ -73,11 +80,12 @@ public class AuthService {
 		if (existing.isPresent() && (existing.get().getRole().isStaff() || !existing.get().isActive())) {
 			// Same response as a real send, so the endpoint can't be used to find staff accounts.
 			log.info("OTP not sent to {}: staff or inactive account", d.masked());
-			return new OtpRequested(UUID.randomUUID(), d.channel().name(), props.otpTtl().toSeconds());
+			return new OtpRequested(UUID.randomUUID(), d.channel().name(), props.otpTtl().toSeconds(), null);
 		}
 		OtpService.Issued issued = otp.issue(d);
 		delivery.deliver(d, issued.code());
-		return new OtpRequested(issued.challenge().getId(), d.channel().name(), props.otpTtl().toSeconds());
+		return new OtpRequested(issued.challenge().getId(), d.channel().name(), props.otpTtl().toSeconds(),
+				demo ? issued.code() : null);
 	}
 
 	public SignedIn verifyOtp(UUID challengeId, String code, String clientIp) {

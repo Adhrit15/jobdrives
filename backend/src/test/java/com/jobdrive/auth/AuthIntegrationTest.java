@@ -34,6 +34,8 @@ class AuthIntegrationTest extends IntegrationTest {
 	private String requestOtp(String destination) throws Exception {
 		String body = postJson("/api/v1/auth/otp/request", "{\"destination\":\"%s\"}".formatted(destination))
 			.andExpect(status().isAccepted())
+			// Outside demo mode the code never comes back in the response (D-68).
+			.andExpect(jsonPath("$.demoCode").doesNotExist())
 			.andReturn().getResponse().getContentAsString();
 		return JsonPath.read(body, "$.challengeId");
 	}
