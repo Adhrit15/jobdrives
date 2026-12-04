@@ -1,11 +1,11 @@
 {
-    "name": "jobdrive",
-    "short_name": "jobdrive",
+    "name": "Job Drives",
+    "short_name": "Job Drives",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "Job drive portal",
+    "background_color": "#121417",
+    "theme_color": "#121417",
+    "description": "Find walk-in job drives, see your profile match and save your seat.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
