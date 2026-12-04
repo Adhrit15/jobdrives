@@ -27,10 +27,12 @@ public class SeekerAccountService {
 	private final TokenService tokens;
 	private final AuditService audit;
 	private final CvService cvs;
+	private final com.jobdrive.enrollment.EnrollmentService enrollments;
 	private final Clock clock;
 
 	SeekerAccountService(UserService users, SeekerProfileService profiles, TokenService tokens, AuditService audit,
-			CvService cvs, Clock clock) {
+			CvService cvs, com.jobdrive.enrollment.EnrollmentService enrollments, Clock clock) {
+		this.enrollments = enrollments;
 		this.users = users;
 		this.profiles = profiles;
 		this.cvs = cvs;
@@ -45,6 +47,8 @@ public class SeekerAccountService {
 		if (user.getRole() != Role.SEEKER) {
 			throw new IllegalStateException("only seekers delete their own account");
 		}
+		// Enrollments first, so their slots are freed and offered to the waitlist (D-22).
+		enrollments.eraseFor(userId);
 		profiles.delete(userId);
 		cvs.eraseFor(userId);
 		user.markDeleted(clock.instant());

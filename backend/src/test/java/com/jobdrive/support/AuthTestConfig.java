@@ -86,6 +86,11 @@ public class AuthTestConfig {
 			offset = Duration.ZERO;
 		}
 
+		/** Moves the clock so that now is (about) {@code at}. */
+		public void set(Instant at) {
+			offset = Duration.between(Instant.now(), at);
+		}
+
 		@Override
 		public Instant instant() {
 			return Instant.now().plus(offset);

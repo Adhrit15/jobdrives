@@ -36,6 +36,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 		if (ex instanceof FieldErrorsException fe) {
 			body.setProperty("errors", fe.getErrors());
 		}
+		if (ex instanceof com.jobdrive.enrollment.EnrollmentService.NotEligibleException ne) {
+			body.setProperty("reasons", ne.getReasons());
+		}
 		var response = ResponseEntity.status(ex.getStatus());
 		if (ex instanceof RateLimitedException rl) {
 			response.header(HttpHeaders.RETRY_AFTER, String.valueOf(Math.max(1, rl.getRetryAfter().toSeconds())));

@@ -84,6 +84,17 @@ public class Fixtures {
 		return token;
 	}
 
+	/** A seeker with a profile and a CV mentioning Java, SQL and Spring. */
+	public String seekerWithCv(Object... profileOverrides) throws Exception {
+		String token = seeker(profileOverrides);
+		test.mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/v1/seeker/cv")
+			.file(new org.springframework.mock.web.MockMultipartFile("file", "cv.pdf", "application/pdf",
+					com.jobdrive.cv.CvIntegrationTest.pdf("Skills: Core Java, SQL, Spring Boot", "Java developer intern")))
+			.param("consent", "true")
+			.header("Authorization", "Bearer " + token)).andExpect(status().isOk());
+		return token;
+	}
+
 	public static Map<String, Object> role(String name, Object... overrides) {
 		Map<String, Object> r = new LinkedHashMap<>();
 		r.put("name", name);

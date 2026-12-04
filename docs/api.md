@@ -144,6 +144,83 @@ Each tag: `code, name, category, source` (`AUTO` from the CV, `MANUAL` added by 
 ### `GET /reference/skills`
 The whole taxonomy: `code, name, category`.
 
+## Drives (recruiter)
+
+All under `/recruiter/drives`, for recruiters of the drive's company (another company's drive answers 404).
+
+| Method and path | What |
+|---|---|
+| `GET /recruiter/drives` | The company's drives, newest first |
+| `POST /recruiter/drives` | Create a draft (201). Body below |
+| `GET /recruiter/drives/{id}` | One drive |
+| `PUT /recruiter/drives/{id}` | Edit (same body). Roles lock once published: `ROLES_LOCKED` 409 |
+| `POST /recruiter/drives/{id}/publish` | DRAFT → OPEN (`DRIVE_NOT_DRAFT`, `DRIVE_IN_PAST`) |
+| `POST /recruiter/drives/{id}/close` | OPEN → CLOSED, reason `MANUAL` |
+| `POST /recruiter/drives/{id}/reopen` | Manually or cap-closed → OPEN, before the reporting time |
+| `DELETE /recruiter/drives/{id}` | Drafts only (204) |
+
+Body:
+
+```json
+{ "title": "Wipro walk-in drive", "description": "…", "venueName": "Wipro EC Campus", "venueAddress": "…",
+  "venueCity": "BENGALURU", "date": "2026-12-14", "startTime": "10:00", "reportingTime": "09:00",
+  "enrollmentCap": 100, "approvalMode": "AUTO",
+  "roles": [ { "name": "Java Developer", "description": "…", "openings": 5, "minExperienceMonths": 0, "minPct": 60,
+               "degrees": ["BTECH", "BE"], "branches": [], "batchYears": [2025, 2026],
+               "requiredSkills": ["JAVA", "SQL"], "preferredSkills": ["SPRING"] } ],
+  "faqs": [ { "question": "What should I bring?", "answer": "Two copies of your CV." } ] }
+```
+
+The response adds `id, companyName, status (DRAFT|OPEN|CLOSED), closeReason (CAP_REACHED|CUTOFF|MANUAL), activeCount, slotsLeft, startsAt, reportingAt`, and per role `id` with code lists resolved to `{code, name}`.
+
+## Browsing and enrolling (seeker)
+
+| Method and path | What |
+|---|---|
+| `GET /seeker/drives?role=&city=&from=&to=&eligibleOnly=&sort=match\|date` | `{ hasCv, drives: [ { drive, fits[], bestScore, eligibleForAny, myEnrollment } ] }` |
+| `GET /seeker/drives/{id}` | One drive with fits and `myEnrollment` |
+| `POST /seeker/drives/{id}/enroll` `{ "roleId": "…" }` | Enroll; returns the drive view. Errors: `PROFILE_REQUIRED`, `CV_REQUIRED`, `ROLE_NOT_FOUND`, `NOT_ELIGIBLE` 422 with `reasons[]`, `ALREADY_ENROLLED`, `DRIVE_FULL`, `DRIVE_CLOSED` |
+| `POST /seeker/drives/{id}/waitlist` `{ "roleId": "…" }` | Join the waitlist of a full drive (`SLOTS_AVAILABLE` if it isn't full) |
+| `GET /seeker/enrollments` | My enrollments with their drives, `waitlistPosition`, `reconfirmationDue` |
+| `POST /seeker/enrollments/{id}/withdraw` | Frees the place; the waitlist moves up (204) |
+| `POST /seeker/enrollments/{id}/reconfirm` | Answers the 24-hour reconfirmation request (204) |
+| `GET /seeker/drives/{id}/announcements` | Once enrolled |
+| `GET`, `POST /seeker/enrollments/{id}/messages` `{ "body": "…" }` | The query thread with the recruiter |
+
+Each fit: `{ roleId, eligible, reasons[], match: { score, requiredPct, preferredPct, experiencePct, keywordPct, matchedSkills[], missingRequired[], missingPreferred[] } }` (`match` is null without a CV; a component that didn't apply is `-1`). See `scoring.md`.
+
+## Enrollees (recruiter)
+
+| Method and path | What |
+|---|---|
+| `GET /recruiter/drives/{id}/enrollments` | `{ drive, counts, enrollees[] }`; each enrollee has status, role, match score, override, shortlist, reconfirmation, unread messages and the seeker's name, degree, branch, batch, percentage, city, experience, skills |
+| `POST /recruiter/enrollments/{id}/approve` · `/reject` | PENDING only (`NOT_PENDING`) |
+| `PATCH /recruiter/enrollments/{id}` `{ "scoreOverride": 90, "reason": "…", "shortlisted": true, "clearOverride": false }` | Audited |
+| `GET /recruiter/enrollments/{id}/cv-url` | 5-minute signed link; audited as `CV_VIEWED` |
+| `GET`, `POST /recruiter/drives/{id}/announcements` | Notifies every active enrollee |
+| `GET`, `POST /recruiter/enrollments/{id}/messages` | The query thread |
+
+## Live updates (STOMP over WebSocket)
+
+Connect to `ws://<host>/ws` with the header `Authorization: Bearer <access token>` in the STOMP `CONNECT` frame, then subscribe to `/topic/drives/{driveId}/enrollments` (recruiters of that drive's company only). Each message:
+
+```json
+{ "type": "ENROLLMENT", "driveId": "…", "enrollee": { …same shape as the roster row… },
+  "driveStatus": "OPEN", "closeReason": null, "activeCount": 41, "slotsLeft": 59 }
+```
+
+`type` is `DRIVE` (with `enrollee: null`) for status-only changes.
+
+## Notifications (any signed-in user)
+
+| Method and path | What |
+|---|---|
+| `GET /notifications?limit=50` | `{ items: [ { id, kind, title, body, driveId, enrollmentId, createdAt, read } ], unread }` |
+| `POST /notifications/read` | Marks all read (204) |
+| `PUT /devices` `{ "token": "<FCM token>", "platform": "ANDROID" }` · `DELETE /devices?token=` | Push registration |
+
+Kinds: `ENROLLMENT_CONFIRMED`, `ENROLLMENT_PENDING`, `ENROLLMENT_APPROVED`, `ENROLLMENT_REJECTED`, `WAITLISTED`, `WAITLIST_PROMOTED`, `DRIVE_FULL`, `RECONFIRM_REQUEST`, `PLACE_RELEASED`, `ANNOUNCEMENT`, `THREAD_MESSAGE`.
+
 ## Admin
 
 All under `/api/v1/admin`, ADMIN only. Every change is written to the audit log in the same transaction.

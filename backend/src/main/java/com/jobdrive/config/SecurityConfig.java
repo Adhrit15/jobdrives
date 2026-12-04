@@ -55,6 +55,8 @@ public class SecurityConfig {
 			.authorizeHttpRequests(auth -> auth
 				.requestMatchers("/actuator/health", "/actuator/health/**", "/error").permitAll()
 				.requestMatchers(HttpMethod.POST, "/api/v1/auth/**").permitAll()
+				// The WebSocket handshake carries no header; STOMP CONNECT is authenticated instead (LiveConfig).
+				.requestMatchers("/ws", "/ws/**").permitAll()
 				.requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
 				.requestMatchers("/api/v1/recruiter/**").hasRole("RECRUITER")
 				.requestMatchers("/api/v1/seeker/**").hasRole("SEEKER")

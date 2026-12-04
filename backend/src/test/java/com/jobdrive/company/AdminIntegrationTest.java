@@ -188,10 +188,10 @@ class AdminIntegrationTest extends IntegrationTest {
 				.andExpect(status().isOk()));
 			assertThat((Boolean) read(changed, "$.user.mustChangePassword")).isFalse();
 
-			// Other sessions are signed out; the new token reaches recruiter routes (404: none exist yet).
+			// Other sessions are signed out; the new token reaches recruiter routes.
 			api.post("/api/v1/auth/refresh", null, "{\"refreshToken\":\"%s\"}".formatted(oldRefresh))
 				.andExpect(status().isUnauthorized());
-			api.get("/api/v1/recruiter/drives", (String) read(changed, "$.accessToken")).andExpect(status().isNotFound());
+			api.get("/api/v1/recruiter/drives", (String) read(changed, "$.accessToken")).andExpect(status().isOk());
 			api.post("/api/v1/auth/login", null, "{\"email\":\"%s\",\"password\":\"%s\"}".formatted(r.get("email"), r.get("temporaryPassword")))
 				.andExpect(status().isUnauthorized());
 		}
