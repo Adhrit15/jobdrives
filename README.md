@@ -12,27 +12,43 @@ Mobile-first portal where recruiters post walk-in job drives with a hard enrollm
 ## Prerequisites
 JDK 21, Docker Desktop, Flutter stable (3.50 or later).
 
-## Run locally
+## Run it on your PC (about 10 minutes)
 
-```powershell
-copy infra\.env.example infra\.env      # then fill in JWT_SECRET, OTP_PEPPER, passwords
-docker compose -f infra/docker-compose.yml --env-file infra/.env up -d
-```
+1. **Start the services.** Postgres, S3 storage and the mail catcher run in Docker. Docker Desktop must be running.
 
-Backend (from Git Bash, so the `.env` values are exported):
+   ```powershell
+   copy infra\.env.example infra\.env
+   ```
+   Open `infra\.env` and fill in `JWT_SECRET`, `OTP_PEPPER` and `BOOTSTRAP_ADMIN_PASSWORD`. Use long random strings, for example from `openssl rand -base64 48`. Then start the containers:
+   ```powershell
+   docker compose -f infra/docker-compose.yml --env-file infra/.env up -d
+   ```
 
-```bash
-cd backend && set -a && . ../infra/.env && set +a && ./gradlew bootRun
-# http://localhost:8080/actuator/health  ->  {"status":"UP"}
-```
+2. **Start the backend.** Run this from Git Bash, so the `.env` values are exported:
+   ```bash
+   cd backend && set -a && . ../infra/.env && set +a && ./gradlew bootRun
+   ```
+   Check it at http://localhost:8080/actuator/health, which should answer `{"status":"UP"}`.
 
-Mobile:
+3. **Start the app.** Run it in Chrome; this is the recruiter and admin web app, and it also works for seekers:
+   ```powershell
+   cd mobile; flutter run -d chrome --web-port 5000 --dart-define=API_BASE_URL=http://localhost:8080
+   ```
+   For the Android app on an emulator, use `--dart-define=API_BASE_URL=http://10.0.2.2:8080` instead.
 
-```powershell
-cd mobile; flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8080
-```
+4. **Try the whole flow.**
+   - **Admin.** Sign in under *Staff sign-in* with `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD`. Add a company, then a recruiter. The recruiter's temporary password is shown once.
+   - **Recruiter.** Sign in in a second browser profile or an incognito window, and change the password. Then use **New drive**: two roles, a cap, eligibility and FAQs, then **Save and publish**.
+   - **Seeker.** Sign in in a third window with any email address. The code arrives in Mailpit at http://localhost:8025; SMS codes are printed in the backend log. Fill in the profile, upload a PDF CV, open the drive, see your match, and enroll.
+   - **Watch it live.** The recruiter's roster shows the new enrollment within a second, with no refresh. From there the recruiter can try Approve (for a drive set to "I approve each"), Announce, and Message.
 
 Local consoles: Mailpit http://localhost:8025 · S3 http://localhost:8333
+
+To stop everything: Ctrl+C in the backend and Flutter windows, then:
+```powershell
+docker compose -f infra/docker-compose.yml down
+```
+Add `-v` to that command to also delete the data.
 
 ## Tests
 
@@ -45,6 +61,25 @@ cd mobile; flutter test
 ```
 
 ## Status
-Phase 1: steps 1.0 (scaffold), 1.1 (authentication), 1.2 (admin: companies, recruiters, audit log) and 1.3 (seeker onboarding, profile, delete my account) are done. API: `docs/api.md`. Decisions: `docs/assumptions.md`.
 
-Sign in locally: candidates enter any mobile number or email. With `OTP_EMAIL_SENDER=SMTP`, email codes appear in Mailpit (http://localhost:8025); SMS codes are printed in the backend log. Staff sign in with `BOOTSTRAP_ADMIN_EMAIL` / `BOOTSTRAP_ADMIN_PASSWORD` from `infra/.env`.
+All Phase 1 and Phase 2 steps are built and tested. Phase 3 is designed in `docs/phase3.md`.
+
+**Built**
+- **1.1 to 1.3:** sign-in, admin, and seeker profile.
+- **1.4:** CV upload and skill tags.
+- **1.5 and 1.6:** drives, eligibility and the profile match.
+- **1.7:** enrollment with the hard cap, proven by a test of 150 concurrent enrollments against a cap of 100.
+- **1.8:** the live recruiter view, under 2 seconds.
+- **Phase 2:**
+  - manual approval and the waitlist;
+  - reconfirmation;
+  - recruiter score override and shortlist;
+  - announcements and per-enrollment threads;
+  - in-app and push notifications.
+
+**More documentation**
+- API: `docs/api.md`.
+- Scoring: `docs/scoring.md`.
+- Decisions: `docs/assumptions.md`.
+
+Push notifications are printed to the backend log by default (`PUSH_SENDER=LOG`). Set `PUSH_SENDER=FCM` and `FCM_SERVICE_ACCOUNT_FILE` to send real ones through Firebase.

@@ -54,6 +54,10 @@ jobdrive:
     # Path-style URLs work with SeaweedFS, MinIO and AWS alike.
     path-style: true
     signed-url-ttl: 5m
+  # D-63: LOG prints pushes to the log; FCM sends through Firebase Cloud Messaging (free tier).
+  push:
+    sender: ${PUSH_SENDER:LOG}
+    fcm-service-account-file: ${FCM_SERVICE_ACCOUNT_FILE:}
   cv:
     max-bytes: 5242880
     max-text-chars: 200000
