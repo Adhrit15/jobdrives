@@ -45,6 +45,21 @@ jobdrive:
     bootstrap-admin:
       email: ${BOOTSTRAP_ADMIN_EMAIL:}
       password: ${BOOTSTRAP_ADMIN_PASSWORD:}
+  storage:
+    endpoint: ${S3_ENDPOINT:http://localhost:8333}
+    region: ${S3_REGION:us-east-1}
+    bucket: ${S3_BUCKET:jobdrive-cvs}
+    access-key: ${S3_ACCESS_KEY:}
+    secret-key: ${S3_SECRET_KEY:}
+    # Path-style URLs work with SeaweedFS, MinIO and AWS alike.
+    path-style: true
+    signed-url-ttl: 5m
+  cv:
+    max-bytes: 5242880
+    max-text-chars: 200000
+    retention: 365d
+    consent-version: cv-consent-v1
+    retention-cron: "0 30 2 * * *"
 
 server:
   error:

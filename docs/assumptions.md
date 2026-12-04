@@ -103,3 +103,11 @@ Each entry has an ID (D-nn) so code comments and later docs can point to it. Cha
   - Signing in again with the same phone or email creates a new, empty account.
   - Steps 1.4 and 1.7 extend it with CV deletion and enrollment withdrawal or anonymisation (D-22).
 - **D-46** Names are 1 to 80 characters, must contain at least one letter (any script), and have runs of spaces collapsed. The phone number or email used to sign in can't be changed from the profile in the MVP.
+
+## Step 1.4: CVs and skill tags
+- **D-47** One current CV per seeker, PDF or DOCX only, at most 5 MB. The type is decided by Apache Tika from the file's bytes, not its name or the browser's claim. Uploading again replaces the file and its row; the old object is deleted after the database commit.
+- **D-48** CVs are stored privately in S3 (SeaweedFS locally) under `cvs/{seekerId}/{random}.ext`. The app never serves the bytes itself: the owner (and, from step 1.7, a recruiter of a drive the seeker enrolled in) gets a pre-signed GET URL valid for 5 minutes.
+- **D-49** Consent is recorded at every upload (time and wording version `cv-consent-v1`). The CV is kept until one year after upload or the seeker's last enrollment, whichever is later; a nightly job (02:30 IST) deletes expired CVs. Deleting the account deletes the CV at once.
+- **D-50** Skills come from a fixed taxonomy (`taxonomy/skills.v1.yaml`, 82 skills) matched as whole words, ignoring case ("java" does not match "JavaScript"; "c++" and "c#" keep their symbols). Ambiguous everyday words ("go", "r", "spring") only match through unambiguous phrases. A tag the seeker removes is kept hidden so a re-upload doesn't bring it back; seekers may add up to 60 tags by hand.
+- **D-51** Scanned or image-only CVs are accepted (no OCR in the MVP); the app says no text was found and asks for skills by hand.
+- **D-52** `url_launcher` (a Flutter team package) was added to open the signed CV link; `file_picker`, `stomp_dart_client` and `intl` were approved earlier.

@@ -30,6 +30,11 @@ dependencies {
 	implementation("org.springframework.boot:spring-boot-starter-websocket")
 	implementation("org.flywaydb:flyway-database-postgresql")
 	implementation("com.bucket4j:bucket4j_jdk17-core:8.23.0") // rate limiting (D-27)
+	implementation(platform("software.amazon.awssdk:bom:2.59.16"))
+	implementation("software.amazon.awssdk:s3") // CV storage, any S3-compatible provider (D-27, D-28)
+	implementation("org.apache.tika:tika-core:4.2.0") // CV type detection and text extraction (brief)
+	implementation("org.apache.tika:tika-parser-pdf-module:4.2.0")
+	implementation("org.apache.tika:tika-parser-microsoft-module:4.2.0")
 	runtimeOnly("org.postgresql:postgresql")
 
 	testImplementation("org.springframework.boot:spring-boot-starter-actuator-test")

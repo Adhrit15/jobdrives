@@ -1,11 +1,13 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jobdrive/app.dart';
 import 'package:jobdrive/core/auth/auth_api.dart';
 import 'package:jobdrive/core/auth/session.dart';
 import 'package:jobdrive/core/auth/token_store.dart';
 import 'package:jobdrive/features/admin/admin_api.dart';
+import 'package:jobdrive/features/cv/cv_api.dart';
 import 'package:jobdrive/features/profile/profile_api.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -132,6 +134,8 @@ Future<void> pumpApp(
   double textScale = 1.0,
   AdminApi? adminApi,
   ProfileApi? profileApi,
+  CvApi? cvApi,
+  List<Override> overrides = const [],
   Size size = const Size(360, 640),
 }) async {
   tester.view.physicalSize = size;
@@ -148,6 +152,8 @@ Future<void> pumpApp(
         tokenStoreProvider.overrideWithValue(store),
         if (adminApi != null) adminApiProvider.overrideWithValue(adminApi),
         profileApiProvider.overrideWithValue(profileApi ?? FakeProfileApi(stored: FakeProfileApi.ravi)),
+        cvApiProvider.overrideWithValue(cvApi ?? FakeCvApi()),
+        ...overrides,
       ],
       child: const JobDriveApp(),
     ),
@@ -345,4 +351,55 @@ class FakeProfileApi implements ProfileApi {
     if (e != null) throw e;
     deleted = true;
   }
+}
+
+/// In-memory stand-in for the CV and skills endpoints.
+class FakeCvApi implements CvApi {
+  static const taxonomyList = [
+    SkillTag('JAVA', 'Java', 'Programming'),
+    SkillTag('PYTHON', 'Python', 'Programming'),
+    SkillTag('SQL', 'SQL', 'Data'),
+    SkillTag('DOCKER', 'Docker', 'Cloud'),
+  ];
+
+  CvInfo? stored;
+  List<SkillTag> tags = [];
+  final List<PickedFile> uploads = [];
+  Object? nextError;
+
+  void _maybeFail() {
+    final e = nextError;
+    nextError = null;
+    if (e != null) throw e;
+  }
+
+  @override
+  Future<CvInfo?> cv() async => stored;
+
+  @override
+  Future<CvInfo> upload(PickedFile file, {required bool consent}) async {
+    _maybeFail();
+    uploads.add(file);
+    tags = const [SkillTag('JAVA', 'Java', 'Programming', 'AUTO'), SkillTag('SQL', 'SQL', 'Data', 'AUTO')];
+    return stored = CvInfo(
+        fileName: file.name, sizeBytes: file.bytes.length, uploadedAt: DateTime(2026, 12, 1), textExtracted: true, tags: tags);
+  }
+
+  @override
+  Future<Uri> viewUrl() async => Uri.parse('https://storage.test/cv');
+
+  @override
+  Future<void> delete() async => stored = null;
+
+  @override
+  Future<List<SkillTag>> skills() async => tags;
+
+  @override
+  Future<List<SkillTag>> setSkills(List<String> codes) async {
+    _maybeFail();
+    return tags = taxonomyList.where((t) => codes.contains(t.code)).toList();
+  }
+
+  @override
+  Future<List<SkillTag>> taxonomy() async => taxonomyList;
 }

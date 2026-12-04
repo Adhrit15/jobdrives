@@ -1,0 +1,98 @@
+# Skill taxonomy v1 (D-15). Each skill: a stable code, a display name, a category and the
+# phrases that count as a mention in a CV. Matching is case-insensitive and on whole words.
+# Words that are also everyday English ("go", "r", "c", "spring") only match through
+# unambiguous aliases. Codes never change once released; retire a skill by removing it in v2.
+version: v1
+skills:
+  # --- Programming languages ---
+  - { code: JAVA,        name: Java,               category: Programming, aliases: [java, core java, j2ee, java ee] }
+  - { code: PYTHON,      name: Python,             category: Programming, aliases: [python, python3] }
+  - { code: JAVASCRIPT,  name: JavaScript,         category: Programming, aliases: [javascript, java script, es6, ecmascript] }
+  - { code: TYPESCRIPT,  name: TypeScript,         category: Programming, aliases: [typescript] }
+  - { code: C,           name: C,                  category: Programming, aliases: [c programming, c language, "c/c++", ansi c] }
+  - { code: CPP,         name: C++,                category: Programming, aliases: ["c++", cpp, "c/c++"] }
+  - { code: CSHARP,      name: "C#",               category: Programming, aliases: ["c#", c sharp, csharp] }
+  - { code: PHP,         name: PHP,                category: Programming, aliases: [php] }
+  - { code: KOTLIN,      name: Kotlin,             category: Programming, aliases: [kotlin] }
+  - { code: GO,          name: Go,                 category: Programming, aliases: [golang, go language] }
+  - { code: R,           name: R,                  category: Programming, aliases: [r programming, r language, rstudio] }
+  - { code: DART,        name: Dart,               category: Programming, aliases: [dart] }
+  - { code: SWIFT,       name: Swift,              category: Programming, aliases: [swift, swiftui] }
+  # --- Web and mobile ---
+  - { code: HTML,        name: HTML,               category: Web,         aliases: [html, html5] }
+  - { code: CSS,         name: CSS,                category: Web,         aliases: [css, css3, sass, scss] }
+  - { code: REACT,       name: React,              category: Web,         aliases: [react, reactjs, react.js, react js] }
+  - { code: ANGULAR,     name: Angular,            category: Web,         aliases: [angular, angularjs, angular.js] }
+  - { code: VUE,         name: Vue.js,             category: Web,         aliases: [vue, vuejs, vue.js] }
+  - { code: NODEJS,      name: Node.js,            category: Web,         aliases: [node.js, nodejs, node js, express.js, expressjs] }
+  - { code: SPRING,      name: Spring,             category: Web,         aliases: [spring boot, springboot, spring framework, spring mvc] }
+  - { code: HIBERNATE,   name: Hibernate,          category: Web,         aliases: [hibernate, jpa] }
+  - { code: LARAVEL,     name: Laravel,            category: Web,         aliases: [laravel] }
+  - { code: DJANGO,      name: Django,             category: Web,         aliases: [django] }
+  - { code: FLASK,       name: Flask,              category: Web,         aliases: [flask] }
+  - { code: DOTNET,      name: .NET,               category: Web,         aliases: [.net, dotnet, asp.net, .net core] }
+  - { code: REST_API,    name: REST APIs,          category: Web,         aliases: [rest api, rest apis, restful, rest services, web services] }
+  - { code: ANDROID,     name: Android,            category: Web,         aliases: [android, android studio] }
+  - { code: FLUTTER,     name: Flutter,            category: Web,         aliases: [flutter] }
+  - { code: WORDPRESS,   name: WordPress,          category: Web,         aliases: [wordpress] }
+  # --- Data ---
+  - { code: SQL,         name: SQL,                category: Data,        aliases: [sql, pl/sql, plsql, t-sql] }
+  - { code: MYSQL,       name: MySQL,              category: Data,        aliases: [mysql] }
+  - { code: POSTGRESQL,  name: PostgreSQL,         category: Data,        aliases: [postgresql, postgres] }
+  - { code: ORACLE_DB,   name: Oracle Database,    category: Data,        aliases: [oracle database, oracle db, oracle sql] }
+  - { code: MONGODB,     name: MongoDB,            category: Data,        aliases: [mongodb, mongo db] }
+  - { code: EXCEL,       name: Excel,              category: Data,        aliases: [excel, ms excel, microsoft excel, advanced excel, vlookup, pivot tables] }
+  - { code: POWER_BI,    name: Power BI,           category: Data,        aliases: [power bi, powerbi] }
+  - { code: TABLEAU,     name: Tableau,            category: Data,        aliases: [tableau] }
+  - { code: DATA_ANALYSIS, name: Data analysis,    category: Data,        aliases: [data analysis, data analytics, data analyst] }
+  - { code: MACHINE_LEARNING, name: Machine learning, category: Data,     aliases: [machine learning, ml models, scikit-learn, sklearn] }
+  - { code: DEEP_LEARNING, name: Deep learning,    category: Data,        aliases: [deep learning, tensorflow, pytorch, keras] }
+  - { code: PANDAS,      name: Pandas,             category: Data,        aliases: [pandas, numpy] }
+  - { code: STATISTICS,  name: Statistics,         category: Data,        aliases: [statistics, statistical analysis] }
+  # --- Cloud and DevOps ---
+  - { code: AWS,         name: AWS,                category: Cloud,       aliases: [aws, amazon web services, ec2] }
+  - { code: AZURE,       name: Azure,              category: Cloud,       aliases: [azure, microsoft azure] }
+  - { code: GCP,         name: Google Cloud,       category: Cloud,       aliases: [gcp, google cloud] }
+  - { code: DOCKER,      name: Docker,             category: Cloud,       aliases: [docker, containers] }
+  - { code: KUBERNETES,  name: Kubernetes,         category: Cloud,       aliases: [kubernetes, k8s] }
+  - { code: LINUX,       name: Linux,              category: Cloud,       aliases: [linux, unix, ubuntu, shell scripting, bash] }
+  - { code: GIT,         name: Git,                category: Cloud,       aliases: [git, github, gitlab, bitbucket] }
+  - { code: JENKINS,     name: Jenkins,            category: Cloud,       aliases: [jenkins, ci/cd, ci cd] }
+  - { code: NETWORKING,  name: Networking,         category: Cloud,       aliases: [networking, tcp/ip, ccna, lan/wan] }
+  # --- Testing ---
+  - { code: MANUAL_TESTING, name: Manual testing,  category: Testing,     aliases: [manual testing, test cases, functional testing, regression testing] }
+  - { code: SELENIUM,    name: Selenium,           category: Testing,     aliases: [selenium, selenium webdriver] }
+  - { code: JUNIT,       name: JUnit,              category: Testing,     aliases: [junit, testng] }
+  - { code: API_TESTING, name: API testing,        category: Testing,     aliases: [api testing, postman] }
+  # --- Practices ---
+  - { code: OOP,         name: Object-oriented programming, category: Practices, aliases: [oops, oop, object oriented, object-oriented] }
+  - { code: DSA,         name: Data structures and algorithms, category: Practices, aliases: [data structures, algorithms, dsa] }
+  - { code: AGILE,       name: Agile,              category: Practices,   aliases: [agile, scrum, jira] }
+  - { code: SDLC,        name: SDLC,               category: Practices,   aliases: [sdlc, software development life cycle] }
+  # --- Business process and customer support ---
+  - { code: CUSTOMER_SUPPORT, name: Customer support, category: BPO,      aliases: [customer support, customer service, customer care, client support] }
+  - { code: VOICE_PROCESS, name: Voice process,    category: BPO,         aliases: [voice process, inbound calls, outbound calls, call centre, call center] }
+  - { code: NON_VOICE,   name: Non-voice process,  category: BPO,         aliases: [non-voice, non voice, chat support, email support] }
+  - { code: TECH_SUPPORT, name: Technical support, category: BPO,         aliases: [technical support, tech support, help desk, helpdesk, it support, service desk] }
+  - { code: DATA_ENTRY,  name: Data entry,         category: BPO,         aliases: [data entry, typing speed] }
+  - { code: CRM,         name: CRM tools,          category: BPO,         aliases: [crm, salesforce, zendesk, freshdesk] }
+  - { code: TICKETING,   name: Ticketing tools,    category: BPO,         aliases: [ticketing, servicenow, remedy] }
+  - { code: BACK_OFFICE, name: Back office,        category: BPO,         aliases: [back office, backoffice] }
+  # --- Finance and accounting ---
+  - { code: ACCOUNTING,  name: Accounting,         category: Finance,     aliases: [accounting, accounts payable, accounts receivable, bookkeeping, reconciliation] }
+  - { code: TALLY,       name: Tally,              category: Finance,     aliases: [tally, tally erp] }
+  - { code: GST,         name: GST,                category: Finance,     aliases: [gst, taxation] }
+  - { code: SAP,         name: SAP,                category: Finance,     aliases: [sap, sap fico, sap mm] }
+  # --- Office tools ---
+  - { code: MS_OFFICE,   name: MS Office,          category: Office,      aliases: [ms office, microsoft office, ms word, powerpoint, ms powerpoint] }
+  - { code: GOOGLE_WORKSPACE, name: Google Workspace, category: Office,   aliases: [google sheets, google docs, google workspace, g suite] }
+  # --- Communication and soft skills ---
+  - { code: ENGLISH_COMMUNICATION, name: English communication, category: Soft skills, aliases: [communication skills, verbal communication, written communication, fluent english, english communication, spoken english] }
+  - { code: HINDI,       name: Hindi,              category: Soft skills, aliases: [hindi] }
+  - { code: KANNADA,     name: Kannada,            category: Soft skills, aliases: [kannada] }
+  - { code: TAMIL,       name: Tamil,              category: Soft skills, aliases: [tamil] }
+  - { code: TELUGU,      name: Telugu,             category: Soft skills, aliases: [telugu] }
+  - { code: TEAMWORK,    name: Teamwork,           category: Soft skills, aliases: [teamwork, team player, team work] }
+  - { code: PROBLEM_SOLVING, name: Problem solving, category: Soft skills, aliases: [problem solving, problem-solving, analytical skills] }
+  - { code: LEADERSHIP,  name: Leadership,         category: Soft skills, aliases: [leadership, team lead, led a team] }
+  - { code: TIME_MANAGEMENT, name: Time management, category: Soft skills, aliases: [time management] }

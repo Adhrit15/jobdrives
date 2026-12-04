@@ -127,6 +127,23 @@ Rules (failures return `400 VALIDATION_FAILED` with `errors: {field: message}`):
 ### `DELETE /seeker/account` (seeker)
 → `204`. Erases the profile, clears the phone and email, marks the account deleted and signs out every device. Later calls with the old tokens get `401 REFRESH_INVALID`. Signing in again with the same number starts a new account.
 
+## CV and skills (seeker)
+
+### `POST /seeker/cv` (multipart: `file`, `consent=true`)
+Returns the CV view: `fileName, mime, sizeBytes, uploadedAt, retentionUntil, textExtracted, tags[]`. Errors: `CONSENT_REQUIRED` 400, `CV_EMPTY` 400, `CV_TOO_LARGE` 413, `CV_TYPE_INVALID` 415, `CV_UNREADABLE` 400.
+
+### `GET /seeker/cv` · `DELETE /seeker/cv`
+404 `CV_NOT_FOUND` when none; delete returns 204.
+
+### `GET /seeker/cv/url`
+`{ "url": "<pre-signed S3 URL>", "expiresInSeconds": 300 }`.
+
+### `GET /seeker/skills` · `PUT /seeker/skills` `{ "codes": ["JAVA", "SQL"] }`
+Each tag: `code, name, category, source` (`AUTO` from the CV, `MANUAL` added by the seeker). PUT sets the full visible list.
+
+### `GET /reference/skills`
+The whole taxonomy: `code, name, category`.
+
 ## Admin
 
 All under `/api/v1/admin`, ADMIN only. Every change is written to the audit log in the same transaction.

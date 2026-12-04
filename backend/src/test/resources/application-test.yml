@@ -17,6 +17,10 @@ jobdrive:
     bootstrap-admin:
       email: Admin@Test.Local
       password: test-admin-password-123
+  # Tests swap in an in-memory CvStorage; these only let the S3 client build.
+  storage:
+    access-key: test-access-key
+    secret-key: test-secret-key
 
 logging:
   structured:

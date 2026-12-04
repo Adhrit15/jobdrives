@@ -69,6 +69,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 			.body(problem(HttpStatus.BAD_REQUEST, "MALFORMED_REQUEST", "The request could not be read. Please update the app and try again."));
 	}
 
+	@Override
+	protected ResponseEntity<Object> handleMaxUploadSizeExceededException(
+			org.springframework.web.multipart.MaxUploadSizeExceededException ex, HttpHeaders headers,
+			HttpStatusCode status, WebRequest request) {
+		return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
+			.body(problem(HttpStatus.PAYLOAD_TOO_LARGE, "CV_TOO_LARGE", "Your CV must be smaller than 5 MB."));
+	}
+
 	public static ProblemDetail problem(HttpStatus status, String code, String detail) {
 		ProblemDetail pd = ProblemDetail.forStatusAndDetail(status, detail);
 		pd.setProperty("code", code);

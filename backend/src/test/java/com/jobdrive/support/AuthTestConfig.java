@@ -31,6 +31,34 @@ public class AuthTestConfig {
 		return new MutableClock();
 	}
 
+	@Bean
+	@Primary
+	MemoryCvStorage memoryCvStorage() {
+		return new MemoryCvStorage();
+	}
+
+	/** Keeps CV files in memory; signed URLs point at a fake host. */
+	public static class MemoryCvStorage implements com.jobdrive.cv.CvStorage {
+
+		public final Map<String, byte[]> files = new ConcurrentHashMap<>();
+
+		@Override
+		public void put(String key, byte[] bytes, String contentType) {
+			files.put(key, bytes);
+		}
+
+		@Override
+		public void delete(String key) {
+			files.remove(key);
+		}
+
+		@Override
+		public java.net.URI signedUrl(String key, String downloadName, Duration ttl) {
+			return java.net.URI.create("https://storage.test/" + key + "?expires=" + ttl.toSeconds());
+		}
+
+	}
+
 	public static class RecordingOtpDelivery implements OtpDelivery {
 
 		private final Map<String, String> lastCodeByDestination = new ConcurrentHashMap<>();

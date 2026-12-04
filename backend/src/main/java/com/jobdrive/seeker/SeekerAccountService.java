@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.jobdrive.audit.AuditService;
 import com.jobdrive.auth.token.TokenService;
+import com.jobdrive.cv.CvService;
 import com.jobdrive.user.Role;
 import com.jobdrive.user.User;
 import com.jobdrive.user.UserService;
@@ -25,12 +26,14 @@ public class SeekerAccountService {
 	private final SeekerProfileService profiles;
 	private final TokenService tokens;
 	private final AuditService audit;
+	private final CvService cvs;
 	private final Clock clock;
 
 	SeekerAccountService(UserService users, SeekerProfileService profiles, TokenService tokens, AuditService audit,
-			Clock clock) {
+			CvService cvs, Clock clock) {
 		this.users = users;
 		this.profiles = profiles;
+		this.cvs = cvs;
 		this.tokens = tokens;
 		this.audit = audit;
 		this.clock = clock;
@@ -43,6 +46,7 @@ public class SeekerAccountService {
 			throw new IllegalStateException("only seekers delete their own account");
 		}
 		profiles.delete(userId);
+		cvs.eraseFor(userId);
 		user.markDeleted(clock.instant());
 		tokens.revokeAll(userId);
 		// Only the id and the status change: nothing that identifies the person (D-40, D-44).

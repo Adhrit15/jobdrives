@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/auth/auth_controller.dart';
 import '../../core/auth/session.dart';
 import '../../core/widgets/async_view.dart';
+import '../cv/cv_card.dart';
 import '../profile/profile_api.dart';
 
 /// Landing page for seekers and recruiters. Drive browsing (1.6) and recruiter drives (1.5)
@@ -115,6 +116,8 @@ class _SeekerHome extends ConsumerWidget {
             ),
           ),
         ),
+        const SizedBox(height: 16),
+        const CvCard(),
         const SizedBox(height: 24),
         Text('Job drives will be listed here soon.', style: text.bodyLarge),
       ],
