@@ -141,9 +141,9 @@ class _Empty extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(message, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyLarge),
-        ),
-      );
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Text(message, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyLarge),
+    ),
+  );
 }

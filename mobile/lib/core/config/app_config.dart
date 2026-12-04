@@ -6,10 +6,7 @@
 class AppConfig {
   const AppConfig._();
 
-  static const apiBaseUrl = String.fromEnvironment(
-    'API_BASE_URL',
-    defaultValue: 'http://localhost:8080',
-  );
+  static const apiBaseUrl = String.fromEnvironment('API_BASE_URL', defaultValue: 'http://localhost:8080');
 
   /// Generous timeouts: candidates are often on slow mobile networks.
   static const connectTimeout = Duration(seconds: 15);

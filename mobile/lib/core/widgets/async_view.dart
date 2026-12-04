@@ -23,11 +23,7 @@ class AsyncView<T> extends StatelessWidget {
     return value.when(
       data: data,
       loading: () => Center(
-        child: Semantics(
-          label: loadingLabel,
-          liveRegion: true,
-          child: const CircularProgressIndicator(),
-        ),
+        child: Semantics(label: loadingLabel, liveRegion: true, child: const CircularProgressIndicator()),
       ),
       error: (error, _) => ErrorRetry(message: friendlyError(error), onRetry: onRetry),
     );
@@ -51,17 +47,9 @@ class ErrorRetry extends StatelessWidget {
           children: [
             Icon(Icons.cloud_off, size: 48, color: theme.colorScheme.error, semanticLabel: 'Error'),
             const SizedBox(height: 16),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyLarge,
-            ),
+            Text(message, textAlign: TextAlign.center, style: theme.textTheme.bodyLarge),
             const SizedBox(height: 24),
-            FilledButton.icon(
-              onPressed: onRetry,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Try again'),
-            ),
+            FilledButton.icon(onPressed: onRetry, icon: const Icon(Icons.refresh), label: const Text('Try again')),
           ],
         ),
       ),

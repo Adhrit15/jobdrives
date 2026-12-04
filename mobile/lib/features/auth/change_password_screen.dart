@@ -64,15 +64,15 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
     final text = Theme.of(context).textTheme;
 
     InputDecoration deco(String label, {String? helper}) => InputDecoration(
-          labelText: label,
-          helperText: helper,
-          helperMaxLines: 3,
-          suffixIcon: IconButton(
-            tooltip: _obscure ? 'Show passwords' : 'Hide passwords',
-            icon: Icon(_obscure ? Icons.visibility : Icons.visibility_off),
-            onPressed: () => setState(() => _obscure = !_obscure),
-          ),
-        );
+      labelText: label,
+      helperText: helper,
+      helperMaxLines: 3,
+      suffixIcon: IconButton(
+        tooltip: _obscure ? 'Show passwords' : 'Hide passwords',
+        icon: Icon(_obscure ? Icons.visibility : Icons.visibility_off),
+        onPressed: () => setState(() => _obscure = !_obscure),
+      ),
+    );
 
     return FormPage(
       title: forced ? 'Set your password' : 'Change password',
@@ -103,8 +103,10 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
                 TextFormField(
                   controller: _next,
                   obscureText: _obscure,
-                  decoration: deco('New password',
-                      helper: 'At least ${ChangePasswordScreen.minLength} characters. A short phrase works well.'),
+                  decoration: deco(
+                    'New password',
+                    helper: 'At least ${ChangePasswordScreen.minLength} characters. A short phrase works well.',
+                  ),
                   autofillHints: const [AutofillHints.newPassword],
                   textInputAction: TextInputAction.next,
                   validator: (v) {

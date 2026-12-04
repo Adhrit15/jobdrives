@@ -37,10 +37,12 @@ class _RecruitersTabState extends ConsumerState<RecruitersTab> {
 
   Future<void> _setActive(Recruiter r, bool active) async {
     if (!active) {
-      final ok = await confirm(context,
-          title: 'Disable ${r.displayName}?',
-          body: 'They will be signed out everywhere and cannot sign in until you enable them again.',
-          action: 'Disable');
+      final ok = await confirm(
+        context,
+        title: 'Disable ${r.displayName}?',
+        body: 'They will be signed out everywhere and cannot sign in until you enable them again.',
+        action: 'Disable',
+      );
       if (!ok) return;
     }
     try {
@@ -53,10 +55,12 @@ class _RecruitersTabState extends ConsumerState<RecruitersTab> {
   }
 
   Future<void> _resetPassword(Recruiter r) async {
-    final ok = await confirm(context,
-        title: 'Reset password for ${r.displayName}?',
-        body: 'Their current password stops working and they are signed out. You will get a new temporary password.',
-        action: 'Reset');
+    final ok = await confirm(
+      context,
+      title: 'Reset password for ${r.displayName}?',
+      body: 'Their current password stops working and they are signed out. You will get a new temporary password.',
+      action: 'Reset',
+    );
     if (!ok) return;
     try {
       final issued = await ref.read(adminApiProvider).resetPassword(r.id);
@@ -89,7 +93,10 @@ class _RecruitersTabState extends ConsumerState<RecruitersTab> {
               items: [
                 const DropdownMenuItem(value: null, child: Text('All companies')),
                 for (final c in companies.value ?? const <Company>[])
-                  DropdownMenuItem(value: c.id, child: Text(c.name, overflow: TextOverflow.ellipsis)),
+                  DropdownMenuItem(
+                    value: c.id,
+                    child: Text(c.name, overflow: TextOverflow.ellipsis),
+                  ),
               ],
               onChanged: (v) => setState(() => _companyId = v),
             ),
@@ -144,11 +151,15 @@ class _RecruiterCard extends StatelessWidget {
             Text(r.email),
             Text(r.companyName),
             const SizedBox(height: 4),
-            Wrap(spacing: 8, runSpacing: 4, children: [
-              if (!r.active) const StatusChip('Disabled', warning: true),
-              if (r.mustChangePassword) const StatusChip('Temporary password'),
-              if (r.lastLoginAt == null) const StatusChip('Never signed in'),
-            ]),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                if (!r.active) const StatusChip('Disabled', warning: true),
+                if (r.mustChangePassword) const StatusChip('Temporary password'),
+                if (r.lastLoginAt == null) const StatusChip('Never signed in'),
+              ],
+            ),
           ],
         ),
         trailing: PopupMenuButton<String>(
@@ -202,11 +213,9 @@ class _AddRecruiterScreenState extends ConsumerState<AddRecruiterScreen> {
       _error = null;
     });
     try {
-      final issued = await ref.read(adminApiProvider).createRecruiter(
-            companyId: _companyId!,
-            displayName: _name.text.trim(),
-            email: _email.text.trim(),
-          );
+      final issued = await ref
+          .read(adminApiProvider)
+          .createRecruiter(companyId: _companyId!, displayName: _name.text.trim(), email: _email.text.trim());
       if (mounted) Navigator.pop(context, issued);
     } catch (e) {
       if (mounted) setState(() => _error = friendlyError(e));
@@ -223,8 +232,10 @@ class _AddRecruiterScreenState extends ConsumerState<AddRecruiterScreen> {
       title: 'Add recruiter',
       showBack: true,
       children: [
-        Text('They will get a temporary password to sign in with, and must choose their own at first sign-in.',
-            style: Theme.of(context).textTheme.bodyLarge),
+        Text(
+          'They will get a temporary password to sign in with, and must choose their own at first sign-in.',
+          style: Theme.of(context).textTheme.bodyLarge,
+        ),
         const SizedBox(height: 24),
         Form(
           key: _formKey,
@@ -236,7 +247,11 @@ class _AddRecruiterScreenState extends ConsumerState<AddRecruiterScreen> {
                 isExpanded: true,
                 decoration: const InputDecoration(labelText: 'Company'),
                 items: [
-                  for (final c in active) DropdownMenuItem(value: c.id, child: Text(c.name, overflow: TextOverflow.ellipsis)),
+                  for (final c in active)
+                    DropdownMenuItem(
+                      value: c.id,
+                      child: Text(c.name, overflow: TextOverflow.ellipsis),
+                    ),
                 ],
                 onChanged: (v) => setState(() => _companyId = v),
                 validator: (v) => v == null ? 'Choose a company' : null,

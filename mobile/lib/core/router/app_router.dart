@@ -7,9 +7,17 @@ import '../../features/auth/change_password_screen.dart';
 import '../../features/auth/sign_in_screen.dart';
 import '../../features/auth/staff_sign_in_screen.dart';
 import '../../features/auth/verify_otp_screen.dart';
+import '../../features/cv/cv_card.dart';
+import '../../features/drives/thread_screen.dart';
 import '../../features/home/home_screen.dart';
 import '../../features/profile/onboarding_screen.dart';
 import '../../features/profile/profile_screen.dart';
+import '../../features/recruiter/drive_form_screen.dart';
+import '../../features/recruiter/recruiter_drive_screen.dart';
+import '../../features/recruiter/recruiter_home_screen.dart';
+import '../../features/seeker/drive_detail_screen.dart';
+import '../../features/seeker/notifications_view.dart';
+import '../../features/seeker/seeker_shell.dart';
 import '../auth/auth_controller.dart';
 import '../auth/session.dart';
 
@@ -60,10 +68,36 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: Role.admin.homePath, builder: (_, _) => const AdminHomeScreen()),
       GoRoute(
         path: Role.seeker.homePath,
-        builder: (_, _) => const HomeScreen(role: Role.seeker),
-        routes: [GoRoute(path: 'profile', builder: (_, _) => const ProfileScreen())],
+        builder: (_, _) => const SeekerShell(),
+        routes: [
+          GoRoute(path: 'profile', builder: (_, _) => const ProfileScreen()),
+          GoRoute(path: 'cv', builder: (_, _) => const CvScreen()),
+          GoRoute(
+            path: 'drives/:id',
+            builder: (_, s) => DriveDetailScreen(driveId: s.pathParameters['id']!),
+          ),
+          GoRoute(
+            path: 'enrollments/:id/messages',
+            builder: (_, s) => ThreadScreen(enrollmentId: s.pathParameters['id']!, asRecruiter: false),
+          ),
+        ],
       ),
-      GoRoute(path: Role.recruiter.homePath, builder: (_, _) => const HomeScreen(role: Role.recruiter)),
+      GoRoute(
+        path: Role.recruiter.homePath,
+        builder: (_, _) => const RecruiterHomeScreen(),
+        routes: [
+          GoRoute(path: 'drives/new', builder: (_, _) => const DriveFormScreen()),
+          GoRoute(
+            path: 'drives/:id',
+            builder: (_, s) => RecruiterDriveScreen(driveId: s.pathParameters['id']!),
+          ),
+          GoRoute(
+            path: 'enrollments/:id/messages',
+            builder: (_, s) => ThreadScreen(enrollmentId: s.pathParameters['id']!, asRecruiter: true),
+          ),
+          GoRoute(path: 'alerts', builder: (_, _) => const NotificationsScreen()),
+        ],
+      ),
     ],
   );
 });

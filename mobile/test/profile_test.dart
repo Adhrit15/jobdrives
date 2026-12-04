@@ -108,6 +108,8 @@ void main() {
       expect(p.degreeOther, isNull);
 
       expect(find.text('Job drives'), findsOneWidget);
+      await tester.tap(find.text('Profile'));
+      await tester.pumpAndSettle();
       expect(find.text('Hello, Ravi'), findsOneWidget);
       expect(find.text('Pune'), findsOneWidget);
       expect(find.text('1 year 6 months experience'), findsOneWidget);
@@ -188,6 +190,8 @@ void main() {
   group('your profile', () {
     testWidgets('home shows the profile, and edits are saved', (tester) async {
       await openAsReturningSeeker(tester);
+      await tester.tap(find.text('Profile'));
+      await tester.pumpAndSettle();
       expect(find.text('Hello, Ravi'), findsOneWidget);
       expect(find.text('B.Tech, Computer Science and Engineering'), findsOneWidget);
       expect(find.text('Passing year 2025 · 72.5%'), findsOneWidget);

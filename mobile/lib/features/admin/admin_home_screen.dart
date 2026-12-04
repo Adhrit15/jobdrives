@@ -25,10 +25,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 840;
-    final body = IndexedStack(
-      index: _tab,
-      children: const [CompaniesTab(), RecruitersTab(), AuditTab()],
-    );
+    final body = IndexedStack(index: _tab, children: const [CompaniesTab(), RecruitersTab(), AuditTab()]);
     return Scaffold(
       appBar: AppBar(
         title: Text(_titles[_tab]),
@@ -47,19 +44,21 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
         ],
       ),
       body: wide
-          ? Row(children: [
-              NavigationRail(
-                selectedIndex: _tab,
-                labelType: NavigationRailLabelType.all,
-                onDestinationSelected: (i) => setState(() => _tab = i),
-                destinations: [
-                  for (var i = 0; i < 3; i++)
-                    NavigationRailDestination(icon: Icon(_icons[i]), label: Text(_titles[i])),
-                ],
-              ),
-              const VerticalDivider(width: 1),
-              Expanded(child: body),
-            ])
+          ? Row(
+              children: [
+                NavigationRail(
+                  selectedIndex: _tab,
+                  labelType: NavigationRailLabelType.all,
+                  onDestinationSelected: (i) => setState(() => _tab = i),
+                  destinations: [
+                    for (var i = 0; i < 3; i++)
+                      NavigationRailDestination(icon: Icon(_icons[i]), label: Text(_titles[i])),
+                  ],
+                ),
+                const VerticalDivider(width: 1),
+                Expanded(child: body),
+              ],
+            )
           : body,
       bottomNavigationBar: wide
           ? null

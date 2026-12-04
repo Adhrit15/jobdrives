@@ -8,8 +8,14 @@ import 'package:jobdrive/core/auth/session.dart';
 import 'package:jobdrive/core/auth/token_store.dart';
 import 'package:jobdrive/features/admin/admin_api.dart';
 import 'package:jobdrive/features/cv/cv_api.dart';
+import 'package:jobdrive/features/drives/drive_api.dart';
+import 'package:jobdrive/features/drives/live_roster.dart';
 import 'package:jobdrive/features/profile/profile_api.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'fake_drives.dart';
+
+export 'fake_drives.dart';
 
 /// Builds the error the real API returns (RFC 7807 with a `code`).
 DioException apiError(int status, String code, String detail) {
@@ -35,26 +41,27 @@ DioException apiFieldError(Map<String, String> errors) {
   );
 }
 
-Session sessionFor(Role role,
-        {String? phone,
-        String? email,
-        String refresh = 'refresh-1',
-        bool mustChangePassword = false,
-        bool profileComplete = true}) =>
-    Session(
-      accessToken: 'access-${role.name}',
-      refreshToken: refresh,
-      user: AppUser(
-        id: 'u-${role.name}',
-        role: role,
-        phone: phone,
-        email: email,
-        mustChangePassword: mustChangePassword,
-        displayName: role == Role.recruiter ? 'Priya Sharma' : (profileComplete ? 'Ravi Kumar' : null),
-        companyName: role == Role.recruiter ? 'Wipro' : null,
-        profileComplete: role != Role.seeker || profileComplete,
-      ),
-    );
+Session sessionFor(
+  Role role, {
+  String? phone,
+  String? email,
+  String refresh = 'refresh-1',
+  bool mustChangePassword = false,
+  bool profileComplete = true,
+}) => Session(
+  accessToken: 'access-${role.name}',
+  refreshToken: refresh,
+  user: AppUser(
+    id: 'u-${role.name}',
+    role: role,
+    phone: phone,
+    email: email,
+    mustChangePassword: mustChangePassword,
+    displayName: role == Role.recruiter ? 'Priya Sharma' : (profileComplete ? 'Ravi Kumar' : null),
+    companyName: role == Role.recruiter ? 'Wipro' : null,
+    profileComplete: role != Role.seeker || profileComplete,
+  ),
+);
 
 /// In-memory stand-in for the backend's /api/v1/auth endpoints.
 class FakeAuthApi implements AuthApi {
@@ -93,8 +100,12 @@ class FakeAuthApi implements AuthApi {
     if (code != validCode) {
       throw apiError(400, 'OTP_INVALID', 'That code is wrong or has expired. Check it, or ask for a new code.');
     }
-    return sessionFor(Role.seeker,
-        phone: '+919876543210', refresh: 'seeker-refresh', profileComplete: seekerProfileComplete);
+    return sessionFor(
+      Role.seeker,
+      phone: '+919876543210',
+      refresh: 'seeker-refresh',
+      profileComplete: seekerProfileComplete,
+    );
   }
 
   @override
@@ -135,6 +146,10 @@ Future<void> pumpApp(
   AdminApi? adminApi,
   ProfileApi? profileApi,
   CvApi? cvApi,
+  SeekerDriveApi? seekerDriveApi,
+  RecruiterApi? recruiterApi,
+  NotificationApi? notificationApi,
+  LiveConnector? live,
   List<Override> overrides = const [],
   Size size = const Size(360, 640),
 }) async {
@@ -153,6 +168,10 @@ Future<void> pumpApp(
         if (adminApi != null) adminApiProvider.overrideWithValue(adminApi),
         profileApiProvider.overrideWithValue(profileApi ?? FakeProfileApi(stored: FakeProfileApi.ravi)),
         cvApiProvider.overrideWithValue(cvApi ?? FakeCvApi()),
+        seekerDriveApiProvider.overrideWithValue(seekerDriveApi ?? FakeSeekerDriveApi()),
+        recruiterApiProvider.overrideWithValue(recruiterApi ?? FakeRecruiterApi()),
+        notificationApiProvider.overrideWithValue(notificationApi ?? FakeNotificationApi()),
+        liveConnectorProvider.overrideWithValue(live ?? (_) => FakeLive()),
         ...overrides,
       ],
       child: const JobDriveApp(),
@@ -217,8 +236,11 @@ class FakeAdminApi implements AdminApi {
       recruiterList.where((r) => companyId == null || r.companyId == companyId).toList();
 
   @override
-  Future<IssuedPassword> createRecruiter(
-      {required String companyId, required String displayName, required String email}) async {
+  Future<IssuedPassword> createRecruiter({
+    required String companyId,
+    required String displayName,
+    required String email,
+  }) async {
     final company = companyList.firstWhere((c) => c.id == companyId);
     final r = Recruiter(
       id: 'r${_seq++}',
@@ -266,7 +288,11 @@ class FakeProfileApi implements ProfileApi {
   FakeProfileApi({this.stored});
 
   static const sampleOptions = ProfileOptions(
-    degrees: [CodeOption('BTECH', 'B.Tech', 'UG'), CodeOption('BCOM', 'B.Com', 'UG'), CodeOption('OTHER', 'Other', 'OTHER')],
+    degrees: [
+      CodeOption('BTECH', 'B.Tech', 'UG'),
+      CodeOption('BCOM', 'B.Com', 'UG'),
+      CodeOption('OTHER', 'Other', 'OTHER'),
+    ],
     branches: [
       CodeOption('CSE', 'Computer Science and Engineering'),
       CodeOption('COMMERCE', 'Commerce'),
@@ -382,7 +408,12 @@ class FakeCvApi implements CvApi {
     uploads.add(file);
     tags = const [SkillTag('JAVA', 'Java', 'Programming', 'AUTO'), SkillTag('SQL', 'SQL', 'Data', 'AUTO')];
     return stored = CvInfo(
-        fileName: file.name, sizeBytes: file.bytes.length, uploadedAt: DateTime(2026, 12, 1), textExtracted: true, tags: tags);
+      fileName: file.name,
+      sizeBytes: file.bytes.length,
+      uploadedAt: DateTime(2026, 12, 1),
+      textExtracted: true,
+      tags: tags,
+    );
   }
 
   @override

@@ -5,11 +5,11 @@ import '../auth/auth_controller.dart';
 import '../config/app_config.dart';
 
 BaseOptions _options() => BaseOptions(
-      baseUrl: AppConfig.apiBaseUrl,
-      connectTimeout: AppConfig.connectTimeout,
-      receiveTimeout: AppConfig.receiveTimeout,
-      headers: {'Accept': 'application/json'},
-    );
+  baseUrl: AppConfig.apiBaseUrl,
+  connectTimeout: AppConfig.connectTimeout,
+  receiveTimeout: AppConfig.receiveTimeout,
+  headers: {'Accept': 'application/json'},
+);
 
 /// Bare client for the sign-in endpoints, which must never trigger a token refresh.
 final publicDioProvider = Provider<Dio>((ref) => Dio(_options()));
@@ -17,11 +17,13 @@ final publicDioProvider = Provider<Dio>((ref) => Dio(_options()));
 /// Client for everything else: adds the access token and refreshes it once on a 401.
 final dioProvider = Provider<Dio>((ref) {
   final dio = Dio(_options());
-  dio.interceptors.add(AuthInterceptor(
-    retryClient: Dio(_options())..httpClientAdapter = dio.httpClientAdapter,
-    accessToken: () => ref.read(authControllerProvider.notifier).accessToken,
-    refresh: () => ref.read(authControllerProvider.notifier).refreshAccessToken(),
-  ));
+  dio.interceptors.add(
+    AuthInterceptor(
+      retryClient: Dio(_options())..httpClientAdapter = dio.httpClientAdapter,
+      accessToken: () => ref.read(authControllerProvider.notifier).accessToken,
+      refresh: () => ref.read(authControllerProvider.notifier).refreshAccessToken(),
+    ),
+  );
   return dio;
 });
 

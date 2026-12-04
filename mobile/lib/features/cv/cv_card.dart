@@ -18,8 +18,9 @@ class CvCard extends ConsumerStatefulWidget {
 class _CvCardState extends ConsumerState<CvCard> {
   bool _busy = false;
 
-  void _say(String message) =>
-      ScaffoldMessenger.of(context)..hideCurrentSnackBar()..showSnackBar(SnackBar(content: Text(message)));
+  void _say(String message) => ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(message)));
 
   Future<void> _upload() async {
     final file = await ref.read(cvPickerProvider)();
@@ -40,9 +41,11 @@ class _CvCardState extends ConsumerState<CvCard> {
       final cv = await ref.read(cvApiProvider).upload(file, consent: true);
       ref.invalidate(myCvProvider);
       ref.invalidate(mySkillsProvider);
-      _say(cv.textExtracted
-          ? 'CV uploaded. We found ${cv.tags.length} skills.'
-          : 'CV uploaded. We could not read text from it, so please add your skills.');
+      _say(
+        cv.textExtracted
+            ? 'CV uploaded. We found ${cv.tags.length} skills.'
+            : 'CV uploaded. We could not read text from it, so please add your skills.',
+      );
     } catch (e) {
       _say(friendlyError(e));
     } finally {
@@ -156,11 +159,7 @@ class _CvCardState extends ConsumerState<CvCard> {
                   if (tags.isEmpty)
                     Text('No skills yet. Upload your CV or add them yourself.', style: text.bodyLarge)
                   else
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [for (final t in tags) Chip(label: Text(t.name))],
-                    ),
+                    Wrap(spacing: 6, runSpacing: 6, children: [for (final t in tags) Chip(label: Text(t.name))]),
                   const SizedBox(height: 8),
                   TextButton.icon(
                     onPressed: () => _editSkills(tags),
@@ -202,7 +201,8 @@ class _ConsentDialogState extends State<_ConsentDialog> {
         value: _agreed,
         onChanged: (v) => setState(() => _agreed = v ?? false),
         title: const Text(
-            'I agree to share my CV with recruiters of the drives I enroll in. It is kept for one year after my last activity.'),
+          'I agree to share my CV with recruiters of the drives I enroll in. It is kept for one year after my last activity.',
+        ),
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
@@ -256,7 +256,12 @@ class _SkillEditorState extends ConsumerState<SkillEditor> {
               onRetry: () => ref.invalidate(skillTaxonomyProvider),
               data: (skills) {
                 final shown = skills
-                    .where((s) => _query.isEmpty || s.name.toLowerCase().contains(_query) || s.category.toLowerCase().contains(_query))
+                    .where(
+                      (s) =>
+                          _query.isEmpty ||
+                          s.name.toLowerCase().contains(_query) ||
+                          s.category.toLowerCase().contains(_query),
+                    )
                     .toList();
                 return ListView.builder(
                   shrinkWrap: true,
@@ -278,4 +283,17 @@ class _SkillEditorState extends ConsumerState<SkillEditor> {
       ),
     );
   }
+}
+
+/// The CV card on its own page, reached from "Add your CV" prompts.
+class CvScreen extends StatelessWidget {
+  const CvScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Your CV')),
+    body: const SafeArea(
+      child: SingleChildScrollView(padding: EdgeInsets.all(16), child: CvCard()),
+    ),
+  );
 }

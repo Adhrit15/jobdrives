@@ -1,0 +1,212 @@
+import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/api/api_client.dart';
+import 'drive_models.dart';
+
+/// The seeker's side of drives, enrollments and messages.
+abstract interface class SeekerDriveApi {
+  Future<Browse> browse(BrowseFilters filters);
+  Future<SeekerDrive> drive(String id);
+  Future<SeekerDrive> enroll(String driveId, String roleId);
+  Future<SeekerDrive> joinWaitlist(String driveId, String roleId);
+  Future<List<MineEnrollment>> myEnrollments();
+  Future<void> withdraw(String enrollmentId);
+  Future<void> reconfirm(String enrollmentId);
+  Future<List<Announcement>> announcements(String driveId);
+  Future<MessageThread> thread(String enrollmentId);
+  Future<MessageThread> post(String enrollmentId, String body);
+}
+
+/// The recruiter's side.
+abstract interface class RecruiterApi {
+  Future<List<Drive>> drives();
+  Future<Drive> drive(String id);
+  Future<Drive> create(Map<String, dynamic> body);
+  Future<Drive> update(String id, Map<String, dynamic> body);
+  Future<Drive> publish(String id);
+  Future<Drive> close(String id);
+  Future<Drive> reopen(String id);
+  Future<void> deleteDraft(String id);
+  Future<Roster> roster(String driveId);
+  Future<Enrollee> approve(String enrollmentId);
+  Future<Enrollee> reject(String enrollmentId);
+  Future<Enrollee> adjust(String enrollmentId, {int? score, String? reason, bool? shortlisted, bool clear = false});
+  Future<Uri> cvUrl(String enrollmentId);
+  Future<List<Announcement>> announcements(String driveId);
+  Future<Announcement> announce(String driveId, String body);
+  Future<MessageThread> thread(String enrollmentId);
+  Future<MessageThread> post(String enrollmentId, String body);
+}
+
+abstract interface class NotificationApi {
+  Future<Inbox> inbox();
+  Future<void> markAllRead();
+}
+
+Map<String, dynamic> _m(Response<dynamic> r) => r.data as Map<String, dynamic>;
+List<T> _l<T>(Response<dynamic> r, T Function(Map<String, dynamic>) f) =>
+    (r.data as List).map((e) => f(e as Map<String, dynamic>)).toList();
+
+class DioSeekerDriveApi implements SeekerDriveApi {
+  DioSeekerDriveApi(this._dio);
+  final Dio _dio;
+
+  @override
+  Future<Browse> browse(BrowseFilters f) async =>
+      Browse.fromJson(_m(await _dio.get('/api/v1/seeker/drives', queryParameters: f.toQuery())));
+
+  @override
+  Future<SeekerDrive> drive(String id) async => SeekerDrive.fromJson(_m(await _dio.get('/api/v1/seeker/drives/$id')));
+
+  @override
+  Future<SeekerDrive> enroll(String driveId, String roleId) async =>
+      SeekerDrive.fromJson(_m(await _dio.post('/api/v1/seeker/drives/$driveId/enroll', data: {'roleId': roleId})));
+
+  @override
+  Future<SeekerDrive> joinWaitlist(String driveId, String roleId) async =>
+      SeekerDrive.fromJson(_m(await _dio.post('/api/v1/seeker/drives/$driveId/waitlist', data: {'roleId': roleId})));
+
+  @override
+  Future<List<MineEnrollment>> myEnrollments() async =>
+      _l(await _dio.get('/api/v1/seeker/enrollments'), MineEnrollment.fromJson);
+
+  @override
+  Future<void> withdraw(String id) => _dio.post<void>('/api/v1/seeker/enrollments/$id/withdraw');
+
+  @override
+  Future<void> reconfirm(String id) => _dio.post<void>('/api/v1/seeker/enrollments/$id/reconfirm');
+
+  @override
+  Future<List<Announcement>> announcements(String driveId) async =>
+      _l(await _dio.get('/api/v1/seeker/drives/$driveId/announcements'), Announcement.fromJson);
+
+  @override
+  Future<MessageThread> thread(String id) async =>
+      MessageThread.fromJson(_m(await _dio.get('/api/v1/seeker/enrollments/$id/messages')));
+
+  @override
+  Future<MessageThread> post(String id, String body) async =>
+      MessageThread.fromJson(_m(await _dio.post('/api/v1/seeker/enrollments/$id/messages', data: {'body': body})));
+}
+
+class DioRecruiterApi implements RecruiterApi {
+  DioRecruiterApi(this._dio);
+  final Dio _dio;
+  static const _base = '/api/v1/recruiter';
+
+  @override
+  Future<List<Drive>> drives() async => _l(await _dio.get('$_base/drives'), Drive.fromJson);
+
+  @override
+  Future<Drive> drive(String id) async => Drive.fromJson(_m(await _dio.get('$_base/drives/$id')));
+
+  @override
+  Future<Drive> create(Map<String, dynamic> body) async =>
+      Drive.fromJson(_m(await _dio.post('$_base/drives', data: body)));
+
+  @override
+  Future<Drive> update(String id, Map<String, dynamic> body) async =>
+      Drive.fromJson(_m(await _dio.put('$_base/drives/$id', data: body)));
+
+  @override
+  Future<Drive> publish(String id) async => Drive.fromJson(_m(await _dio.post('$_base/drives/$id/publish')));
+
+  @override
+  Future<Drive> close(String id) async => Drive.fromJson(_m(await _dio.post('$_base/drives/$id/close')));
+
+  @override
+  Future<Drive> reopen(String id) async => Drive.fromJson(_m(await _dio.post('$_base/drives/$id/reopen')));
+
+  @override
+  Future<void> deleteDraft(String id) => _dio.delete<void>('$_base/drives/$id');
+
+  @override
+  Future<Roster> roster(String driveId) async =>
+      Roster.fromJson(_m(await _dio.get('$_base/drives/$driveId/enrollments')));
+
+  @override
+  Future<Enrollee> approve(String id) async => Enrollee.fromJson(_m(await _dio.post('$_base/enrollments/$id/approve')));
+
+  @override
+  Future<Enrollee> reject(String id) async => Enrollee.fromJson(_m(await _dio.post('$_base/enrollments/$id/reject')));
+
+  @override
+  Future<Enrollee> adjust(String id, {int? score, String? reason, bool? shortlisted, bool clear = false}) async =>
+      Enrollee.fromJson(
+        _m(
+          await _dio.patch(
+            '$_base/enrollments/$id',
+            data: {'scoreOverride': ?score, 'reason': ?reason, 'shortlisted': ?shortlisted, 'clearOverride': clear},
+          ),
+        ),
+      );
+
+  @override
+  Future<Uri> cvUrl(String id) async => Uri.parse(_m(await _dio.get('$_base/enrollments/$id/cv-url'))['url'] as String);
+
+  @override
+  Future<List<Announcement>> announcements(String driveId) async =>
+      _l(await _dio.get('$_base/drives/$driveId/announcements'), Announcement.fromJson);
+
+  @override
+  Future<Announcement> announce(String driveId, String body) async =>
+      Announcement.fromJson(_m(await _dio.post('$_base/drives/$driveId/announcements', data: {'body': body})));
+
+  @override
+  Future<MessageThread> thread(String id) async =>
+      MessageThread.fromJson(_m(await _dio.get('$_base/enrollments/$id/messages')));
+
+  @override
+  Future<MessageThread> post(String id, String body) async =>
+      MessageThread.fromJson(_m(await _dio.post('$_base/enrollments/$id/messages', data: {'body': body})));
+}
+
+class DioNotificationApi implements NotificationApi {
+  DioNotificationApi(this._dio);
+  final Dio _dio;
+
+  @override
+  Future<Inbox> inbox() async => Inbox.fromJson(_m(await _dio.get('/api/v1/notifications')));
+
+  @override
+  Future<void> markAllRead() => _dio.post<void>('/api/v1/notifications/read');
+}
+
+final seekerDriveApiProvider = Provider<SeekerDriveApi>((ref) => DioSeekerDriveApi(ref.watch(dioProvider)));
+final recruiterApiProvider = Provider<RecruiterApi>((ref) => DioRecruiterApi(ref.watch(dioProvider)));
+final notificationApiProvider = Provider<NotificationApi>((ref) => DioNotificationApi(ref.watch(dioProvider)));
+
+final browseFiltersProvider = NotifierProvider<BrowseFiltersNotifier, BrowseFilters>(BrowseFiltersNotifier.new);
+
+class BrowseFiltersNotifier extends Notifier<BrowseFilters> {
+  @override
+  BrowseFilters build() => const BrowseFilters();
+
+  void set(BrowseFilters f) => state = f;
+}
+
+final browseProvider = FutureProvider.autoDispose<Browse>(
+  (ref) => ref.watch(seekerDriveApiProvider).browse(ref.watch(browseFiltersProvider)),
+);
+final seekerDriveProvider = FutureProvider.autoDispose.family<SeekerDrive, String>(
+  (ref, id) => ref.watch(seekerDriveApiProvider).drive(id),
+);
+final myEnrollmentsProvider = FutureProvider.autoDispose<List<MineEnrollment>>(
+  (ref) => ref.watch(seekerDriveApiProvider).myEnrollments(),
+);
+final seekerAnnouncementsProvider = FutureProvider.autoDispose.family<List<Announcement>, String>(
+  (ref, id) => ref.watch(seekerDriveApiProvider).announcements(id),
+);
+
+final recruiterDrivesProvider = FutureProvider.autoDispose<List<Drive>>(
+  (ref) => ref.watch(recruiterApiProvider).drives(),
+);
+final recruiterDriveProvider = FutureProvider.autoDispose.family<Drive, String>(
+  (ref, id) => ref.watch(recruiterApiProvider).drive(id),
+);
+final recruiterAnnouncementsProvider = FutureProvider.autoDispose.family<List<Announcement>, String>(
+  (ref, id) => ref.watch(recruiterApiProvider).announcements(id),
+);
+
+final inboxProvider = FutureProvider.autoDispose<Inbox>((ref) => ref.watch(notificationApiProvider).inbox());

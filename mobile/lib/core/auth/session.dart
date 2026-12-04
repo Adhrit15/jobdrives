@@ -4,11 +4,11 @@ enum Role {
   admin;
 
   static Role parse(String value) => switch (value) {
-        'SEEKER' => Role.seeker,
-        'RECRUITER' => Role.recruiter,
-        'ADMIN' => Role.admin,
-        _ => throw FormatException('Unknown role: $value'),
-      };
+    'SEEKER' => Role.seeker,
+    'RECRUITER' => Role.recruiter,
+    'ADMIN' => Role.admin,
+    _ => throw FormatException('Unknown role: $value'),
+  };
 
   /// Where each role lands after signing in.
   String get homePath => '/$name';
@@ -47,27 +47,27 @@ class AppUser {
   bool get isStaff => role != Role.seeker;
 
   factory AppUser.fromJson(Map<String, dynamic> json) => AppUser(
-        id: json['id'] as String,
-        role: Role.parse(json['role'] as String),
-        phone: json['phone'] as String?,
-        email: json['email'] as String?,
-        mustChangePassword: json['mustChangePassword'] as bool? ?? false,
-        displayName: json['displayName'] as String?,
-        companyName: json['companyName'] as String?,
-        profileComplete: json['profileComplete'] as bool? ?? true,
-      );
+    id: json['id'] as String,
+    role: Role.parse(json['role'] as String),
+    phone: json['phone'] as String?,
+    email: json['email'] as String?,
+    mustChangePassword: json['mustChangePassword'] as bool? ?? false,
+    displayName: json['displayName'] as String?,
+    companyName: json['companyName'] as String?,
+    profileComplete: json['profileComplete'] as bool? ?? true,
+  );
 
   /// After the seeker saves their profile.
   AppUser withProfile(String fullName) => AppUser(
-        id: id,
-        role: role,
-        phone: phone,
-        email: email,
-        mustChangePassword: mustChangePassword,
-        displayName: fullName,
-        companyName: companyName,
-        profileComplete: true,
-      );
+    id: id,
+    role: role,
+    phone: phone,
+    email: email,
+    mustChangePassword: mustChangePassword,
+    displayName: fullName,
+    companyName: companyName,
+    profileComplete: true,
+  );
 
   /// What to show as "signed in as".
   String get displayIdentifier => phone ?? email ?? '';
@@ -82,10 +82,10 @@ class Session {
   final AppUser user;
 
   factory Session.fromJson(Map<String, dynamic> json) => Session(
-        accessToken: json['accessToken'] as String,
-        refreshToken: json['refreshToken'] as String,
-        user: AppUser.fromJson(json['user'] as Map<String, dynamic>),
-      );
+    accessToken: json['accessToken'] as String,
+    refreshToken: json['refreshToken'] as String,
+    user: AppUser.fromJson(json['user'] as Map<String, dynamic>),
+  );
 }
 
 /// The server's answer to "send me a code".

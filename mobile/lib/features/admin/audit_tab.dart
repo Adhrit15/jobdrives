@@ -54,7 +54,9 @@ class AuditTab extends ConsumerWidget {
           padding: const EdgeInsets.all(12),
           itemCount: s.entries.length + 1,
           itemBuilder: (context, i) {
-            if (i == s.entries.length) return _Footer(state: s, onLoadMore: ref.read(auditLogProvider.notifier).loadMore);
+            if (i == s.entries.length) {
+              return _Footer(state: s, onLoadMore: ref.read(auditLogProvider.notifier).loadMore);
+            }
             return _EntryTile(s.entries[i]);
           },
         ),
@@ -98,10 +100,16 @@ class _Footer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (state.entries.isEmpty) {
-      return const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('Nothing recorded yet.')));
+      return const Padding(
+        padding: EdgeInsets.all(24),
+        child: Center(child: Text('Nothing recorded yet.')),
+      );
     }
     if (!state.hasMore) {
-      return const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('End of the log')));
+      return const Padding(
+        padding: EdgeInsets.all(24),
+        child: Center(child: Text('End of the log')),
+      );
     }
     return Padding(
       padding: const EdgeInsets.all(12),

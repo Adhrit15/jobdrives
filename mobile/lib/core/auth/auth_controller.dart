@@ -41,9 +41,9 @@ class AuthController extends Notifier<AuthState> {
   }
 
   String? get accessToken => switch (state) {
-        SignedIn(:final session) => session.accessToken,
-        _ => null,
-      };
+    SignedIn(:final session) => session.accessToken,
+    _ => null,
+  };
 
   Future<void> _restore() async {
     final saved = await _store.readRefreshToken();
@@ -62,8 +62,7 @@ class AuthController extends Notifier<AuthState> {
 
   Future<OtpChallenge> requestOtp(String destination) => _api.requestOtp(destination);
 
-  Future<void> verifyOtp(String challengeId, String code) async =>
-      _signIn(await _api.verifyOtp(challengeId, code));
+  Future<void> verifyOtp(String challengeId, String code) async => _signIn(await _api.verifyOtp(challengeId, code));
 
   Future<void> staffLogin(String email, String password) async =>
       _signIn(await _api.staffLogin(email.trim(), password));

@@ -73,10 +73,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
           child: AutofillGroup(
             child: TextFormField(
               controller: _destination,
-              decoration: const InputDecoration(
-                labelText: 'Mobile number or email',
-                hintText: '98765 43210',
-              ),
+              decoration: const InputDecoration(labelText: 'Mobile number or email', hintText: '98765 43210'),
               keyboardType: TextInputType.emailAddress,
               autofillHints: const [AutofillHints.telephoneNumber, AutofillHints.email],
               textInputAction: TextInputAction.send,

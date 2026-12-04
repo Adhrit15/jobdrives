@@ -16,7 +16,12 @@ String humanise(String code) {
   return words.isEmpty ? words : words[0].toUpperCase() + words.substring(1);
 }
 
-Future<bool> confirm(BuildContext context, {required String title, required String body, required String action}) async {
+Future<bool> confirm(
+  BuildContext context, {
+  required String title,
+  required String body,
+  required String action,
+}) async {
   final ok = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
@@ -45,8 +50,10 @@ Future<void> showTemporaryPassword(BuildContext context, IssuedPassword issued) 
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Give this to ${issued.recruiter.displayName} (${issued.recruiter.email}) privately. '
-                  'They must choose their own password when they first sign in.'),
+              Text(
+                'Give this to ${issued.recruiter.displayName} (${issued.recruiter.email}) privately. '
+                'They must choose their own password when they first sign in.',
+              ),
               const SizedBox(height: 16),
               Container(
                 width: double.infinity,
@@ -61,7 +68,10 @@ Future<void> showTemporaryPassword(BuildContext context, IssuedPassword issued) 
                 ),
               ),
               const SizedBox(height: 12),
-              Text('This password will not be shown again.', style: text.bodyMedium?.copyWith(fontWeight: FontWeight.bold)),
+              Text(
+                'This password will not be shown again.',
+                style: text.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
+              ),
             ],
           ),
         ),
@@ -99,10 +109,7 @@ class StatusChip extends StatelessWidget {
         color: warning ? scheme.errorContainer : scheme.secondaryContainer,
         borderRadius: BorderRadius.circular(12),
       ),
-      child: Text(
-        label,
-        style: TextStyle(color: warning ? scheme.onErrorContainer : scheme.onSecondaryContainer),
-      ),
+      child: Text(label, style: TextStyle(color: warning ? scheme.onErrorContainer : scheme.onSecondaryContainer)),
     );
   }
 }

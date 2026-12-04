@@ -16,12 +16,8 @@ class SkillTag {
 
   bool get fromCv => source == 'AUTO';
 
-  factory SkillTag.fromJson(Map<String, dynamic> j) => SkillTag(
-        j['code'] as String,
-        j['name'] as String,
-        j['category'] as String,
-        (j['source'] as String?) ?? 'MANUAL',
-      );
+  factory SkillTag.fromJson(Map<String, dynamic> j) =>
+      SkillTag(j['code'] as String, j['name'] as String, j['category'] as String, (j['source'] as String?) ?? 'MANUAL');
 }
 
 class CvInfo {
@@ -40,12 +36,12 @@ class CvInfo {
   final List<SkillTag> tags;
 
   factory CvInfo.fromJson(Map<String, dynamic> j) => CvInfo(
-        fileName: j['fileName'] as String,
-        sizeBytes: (j['sizeBytes'] as num).toInt(),
-        uploadedAt: DateTime.parse(j['uploadedAt'] as String),
-        textExtracted: j['textExtracted'] as bool,
-        tags: (j['tags'] as List).map((e) => SkillTag.fromJson(e as Map<String, dynamic>)).toList(),
-      );
+    fileName: j['fileName'] as String,
+    sizeBytes: (j['sizeBytes'] as num).toInt(),
+    uploadedAt: DateTime.parse(j['uploadedAt'] as String),
+    textExtracted: j['textExtracted'] as bool,
+    tags: (j['tags'] as List).map((e) => SkillTag.fromJson(e as Map<String, dynamic>)).toList(),
+  );
 }
 
 /// A file the seeker chose.

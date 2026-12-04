@@ -34,16 +34,12 @@ class DioAuthApi implements AuthApi {
   }
 
   @override
-  Future<Session> verifyOtp(String challengeId, String code) => _session(
-        '/api/v1/auth/otp/verify',
-        {'challengeId': challengeId, 'code': code},
-      );
+  Future<Session> verifyOtp(String challengeId, String code) =>
+      _session('/api/v1/auth/otp/verify', {'challengeId': challengeId, 'code': code});
 
   @override
-  Future<Session> staffLogin(String email, String password) => _session(
-        '/api/v1/auth/login',
-        {'email': email, 'password': password},
-      );
+  Future<Session> staffLogin(String email, String password) =>
+      _session('/api/v1/auth/login', {'email': email, 'password': password});
 
   @override
   Future<Session> refresh(String refreshToken) => _session('/api/v1/auth/refresh', {'refreshToken': refreshToken});
@@ -55,10 +51,10 @@ class DioAuthApi implements AuthApi {
 
   @override
   Future<Session> changePassword(String accessToken, String currentPassword, String newPassword) => _session(
-        '/api/v1/me/password',
-        {'currentPassword': currentPassword, 'newPassword': newPassword},
-        accessToken: accessToken,
-      );
+    '/api/v1/me/password',
+    {'currentPassword': currentPassword, 'newPassword': newPassword},
+    accessToken: accessToken,
+  );
 
   Future<Session> _session(String path, Map<String, dynamic> body, {String? accessToken}) async {
     final res = await _dio.post<Map<String, dynamic>>(

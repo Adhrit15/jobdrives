@@ -18,14 +18,20 @@ class TokenCheckingAdapter implements HttpClientAdapter {
   final List<String?> seenAuth = [];
 
   @override
-  Future<ResponseBody> fetch(RequestOptions options, Stream<Uint8List>? requestStream, Future<void>? cancelFuture) async {
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
     final auth = options.headers['Authorization'] as String?;
     seenAuth.add(auth);
     final ok = auth == 'Bearer $validToken';
     return ResponseBody.fromString(
       jsonEncode(ok ? {'ok': true} : {'code': 'UNAUTHORIZED'}),
       ok ? 200 : 401,
-      headers: {Headers.contentTypeHeader: [Headers.jsonContentType]},
+      headers: {
+        Headers.contentTypeHeader: [Headers.jsonContentType],
+      },
     );
   }
 
@@ -68,15 +74,17 @@ void main() {
       dio = Dio(BaseOptions(baseUrl: 'http://test'))..httpClientAdapter = adapter;
       current = 'stale';
       refreshes = 0;
-      dio.interceptors.add(AuthInterceptor(
-        retryClient: Dio(BaseOptions(baseUrl: 'http://test'))..httpClientAdapter = adapter,
-        accessToken: () => current,
-        refresh: () async {
-          refreshes++;
-          current = 'fresh';
-          return current;
-        },
-      ));
+      dio.interceptors.add(
+        AuthInterceptor(
+          retryClient: Dio(BaseOptions(baseUrl: 'http://test'))..httpClientAdapter = adapter,
+          accessToken: () => current,
+          refresh: () async {
+            refreshes++;
+            current = 'fresh';
+            return current;
+          },
+        ),
+      );
     });
 
     test('a 401 triggers one refresh and the request is retried with the new token', () async {

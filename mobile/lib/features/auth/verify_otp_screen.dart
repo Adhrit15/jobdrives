@@ -102,9 +102,11 @@ class _VerifyOtpScreenState extends ConsumerState<VerifyOtpScreen> {
       children: [
         Text('Check your $where', style: text.headlineSmall),
         const SizedBox(height: 8),
-        Text('We sent a 6-digit code to ${_challenge.destination}. '
-            'It expires in ${(_challenge.expiresInSeconds / 60).ceil()} minutes.',
-            style: text.bodyLarge),
+        Text(
+          'We sent a 6-digit code to ${_challenge.destination}. '
+          'It expires in ${(_challenge.expiresInSeconds / 60).ceil()} minutes.',
+          style: text.bodyLarge,
+        ),
         const SizedBox(height: 24),
         TextField(
           controller: _code,

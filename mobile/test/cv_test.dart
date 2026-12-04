@@ -22,12 +22,16 @@ void main() {
   Future<void> open(WidgetTester tester) async {
     final store = MemoryTokenStore('saved');
     auth.refreshable['saved'] = sessionFor(Role.seeker, phone: '+919876543210');
-    await pumpApp(tester,
-        api: auth,
-        store: store,
-        cvApi: cvs,
-        overrides: [cvPickerProvider.overrideWithValue(() async => nextPick)],
-        size: const Size(400, 1400));
+    await pumpApp(
+      tester,
+      api: auth,
+      store: store,
+      cvApi: cvs,
+      overrides: [cvPickerProvider.overrideWithValue(() async => nextPick)],
+      size: const Size(400, 1400),
+    );
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
   }
 
   Future<void> tap(WidgetTester tester, Finder f) async {

@@ -19,12 +19,12 @@ class Company {
   final int recruiterCount;
 
   factory Company.fromJson(Map<String, dynamic> j) => Company(
-        id: j['id'] as String,
-        name: j['name'] as String,
-        slug: j['slug'] as String,
-        active: j['active'] as bool,
-        recruiterCount: (j['recruiterCount'] as num).toInt(),
-      );
+    id: j['id'] as String,
+    name: j['name'] as String,
+    slug: j['slug'] as String,
+    active: j['active'] as bool,
+    recruiterCount: (j['recruiterCount'] as num).toInt(),
+  );
 }
 
 class Recruiter {
@@ -49,15 +49,15 @@ class Recruiter {
   final DateTime? lastLoginAt;
 
   factory Recruiter.fromJson(Map<String, dynamic> j) => Recruiter(
-        id: j['id'] as String,
-        email: j['email'] as String,
-        displayName: j['displayName'] as String,
-        companyId: j['companyId'] as String,
-        companyName: j['companyName'] as String,
-        active: j['status'] == 'ACTIVE',
-        mustChangePassword: j['mustChangePassword'] as bool,
-        lastLoginAt: j['lastLoginAt'] == null ? null : DateTime.parse(j['lastLoginAt'] as String),
-      );
+    id: j['id'] as String,
+    email: j['email'] as String,
+    displayName: j['displayName'] as String,
+    companyId: j['companyId'] as String,
+    companyName: j['companyName'] as String,
+    active: j['status'] == 'ACTIVE',
+    mustChangePassword: j['mustChangePassword'] as bool,
+    lastLoginAt: j['lastLoginAt'] == null ? null : DateTime.parse(j['lastLoginAt'] as String),
+  );
 }
 
 /// A new or reset recruiter account. [temporaryPassword] is shown once and never again.
@@ -67,10 +67,8 @@ class IssuedPassword {
   final Recruiter recruiter;
   final String temporaryPassword;
 
-  factory IssuedPassword.fromJson(Map<String, dynamic> j) => IssuedPassword(
-        Recruiter.fromJson(j['recruiter'] as Map<String, dynamic>),
-        j['temporaryPassword'] as String,
-      );
+  factory IssuedPassword.fromJson(Map<String, dynamic> j) =>
+      IssuedPassword(Recruiter.fromJson(j['recruiter'] as Map<String, dynamic>), j['temporaryPassword'] as String);
 }
 
 class AuditEntry {
@@ -93,14 +91,14 @@ class AuditEntry {
   final Map<String, dynamic>? after;
 
   factory AuditEntry.fromJson(Map<String, dynamic> j) => AuditEntry(
-        id: (j['id'] as num).toInt(),
-        at: DateTime.parse(j['at'] as String),
-        action: j['action'] as String,
-        entityType: j['entityType'] as String,
-        entityId: j['entityId'] as String,
-        actorRole: j['actorRole'] as String?,
-        after: j['after'] as Map<String, dynamic>?,
-      );
+    id: (j['id'] as num).toInt(),
+    at: DateTime.parse(j['at'] as String),
+    action: j['action'] as String,
+    entityType: j['entityType'] as String,
+    entityId: j['entityId'] as String,
+    actorRole: j['actorRole'] as String?,
+    after: j['after'] as Map<String, dynamic>?,
+  );
 }
 
 class AuditPage {
@@ -116,7 +114,11 @@ abstract class AdminApi {
   Future<Company> createCompany(String name);
   Future<Company> setCompanyActive(String id, bool active);
   Future<List<Recruiter>> recruiters({String? companyId});
-  Future<IssuedPassword> createRecruiter({required String companyId, required String displayName, required String email});
+  Future<IssuedPassword> createRecruiter({
+    required String companyId,
+    required String displayName,
+    required String email,
+  });
   Future<Recruiter> setRecruiterActive(String id, bool active);
   Future<IssuedPassword> resetPassword(String id);
   Future<AuditPage> audit({int? before, int limit = 50});
@@ -148,23 +150,29 @@ class DioAdminApi implements AdminApi {
 
   @override
   Future<List<Recruiter>> recruiters({String? companyId}) async {
-    final res = await _dio.get<List<dynamic>>('$_base/recruiters',
-        queryParameters: {'companyId': ?companyId});
+    final res = await _dio.get<List<dynamic>>('$_base/recruiters', queryParameters: {'companyId': ?companyId});
     return res.data!.map((e) => Recruiter.fromJson(e as Map<String, dynamic>)).toList();
   }
 
   @override
-  Future<IssuedPassword> createRecruiter(
-      {required String companyId, required String displayName, required String email}) async {
-    final res = await _dio.post<Map<String, dynamic>>('$_base/recruiters',
-        data: {'companyId': companyId, 'displayName': displayName, 'email': email});
+  Future<IssuedPassword> createRecruiter({
+    required String companyId,
+    required String displayName,
+    required String email,
+  }) async {
+    final res = await _dio.post<Map<String, dynamic>>(
+      '$_base/recruiters',
+      data: {'companyId': companyId, 'displayName': displayName, 'email': email},
+    );
     return IssuedPassword.fromJson(res.data!);
   }
 
   @override
   Future<Recruiter> setRecruiterActive(String id, bool active) async {
-    final res = await _dio.patch<Map<String, dynamic>>('$_base/recruiters/$id',
-        data: {'status': active ? 'ACTIVE' : 'DISABLED'});
+    final res = await _dio.patch<Map<String, dynamic>>(
+      '$_base/recruiters/$id',
+      data: {'status': active ? 'ACTIVE' : 'DISABLED'},
+    );
     return Recruiter.fromJson(res.data!);
   }
 
@@ -176,8 +184,10 @@ class DioAdminApi implements AdminApi {
 
   @override
   Future<AuditPage> audit({int? before, int limit = 50}) async {
-    final res = await _dio.get<Map<String, dynamic>>('$_base/audit',
-        queryParameters: {'limit': limit, 'before': ?before});
+    final res = await _dio.get<Map<String, dynamic>>(
+      '$_base/audit',
+      queryParameters: {'limit': limit, 'before': ?before},
+    );
     final d = res.data!;
     return AuditPage(
       (d['items'] as List).map((e) => AuditEntry.fromJson(e as Map<String, dynamic>)).toList(),
