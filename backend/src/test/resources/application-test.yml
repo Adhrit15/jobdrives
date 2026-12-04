@@ -1,6 +1,22 @@
 jobdrive:
   security:
     jwt-secret: test-only-secret-not-used-anywhere-else-0123456789
+    otp-pepper: test-only-pepper-not-used-anywhere-else-0123456789
+  auth:
+    otp:
+      sms-sender: LOG
+      email-sender: LOG
+    # MockMvc requests all come from 127.0.0.1 and share one context, so per-IP and
+    # per-account limits are raised here. Per-destination stays at production value (3)
+    # and is tested; RateLimiterTest covers the limiter itself.
+    rate-limits:
+      otp-per-ip: { capacity: 100000, period: 1h }
+      verify-per-ip: { capacity: 100000, period: 1h }
+      login-per-ip: { capacity: 100000, period: 1h }
+      login-per-account: { capacity: 100000, period: 1h }
+    bootstrap-admin:
+      email: Admin@Test.Local
+      password: test-admin-password-123
 
 logging:
   structured:

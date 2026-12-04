@@ -24,6 +24,27 @@ spring:
 jobdrive:
   security:
     jwt-secret: ${JWT_SECRET:}
+    otp-pepper: ${OTP_PEPPER:}
+    # Flutter web dev server runs on a random localhost port; set the real origin at deployment.
+    cors-allowed-origin-patterns: ${CORS_ALLOWED_ORIGIN_PATTERNS:http://localhost:[*],http://127.0.0.1:[*]}
+  auth:
+    access-token-ttl: 15m
+    refresh-token-ttl: 30d
+    otp-ttl: 5m
+    otp-max-attempts: 5
+    otp:
+      sms-sender: ${OTP_SMS_SENDER:LOG}
+      email-sender: ${OTP_EMAIL_SENDER:LOG}
+      email-from: ${OTP_EMAIL_FROM:no-reply@jobdrives.local}
+    rate-limits:
+      otp-per-destination: { capacity: 3, period: 15m }
+      otp-per-ip: { capacity: 20, period: 1h }
+      verify-per-ip: { capacity: 30, period: 15m }
+      login-per-account: { capacity: 10, period: 15m }
+      login-per-ip: { capacity: 30, period: 15m }
+    bootstrap-admin:
+      email: ${BOOTSTRAP_ADMIN_EMAIL:}
+      password: ${BOOTSTRAP_ADMIN_PASSWORD:}
 
 server:
   error:
