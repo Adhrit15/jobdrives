@@ -77,3 +77,12 @@ Each entry has an ID (D-nn) so code comments and later docs can point to it. Cha
 - **D-32** On Flutter web (recruiters and admins), the refresh token is kept by `flutter_secure_storage`'s web implementation: encrypted browser storage, readable by scripts on the same origin. That is acceptable for the MVP. Moving to an httpOnly cookie is an option before production. On Android it sits in the Keystore-backed secure storage.
 - **D-33** If the backend can't be reached when the app starts, the app shows the sign-in screen but keeps the saved token, so the next launch restores the session. A proper "offline, retry" screen is planned for the step 1.9 hardening pass.
 - **D-34** OTP failures (wrong code, expired, used, locked) all return one error code, `OTP_INVALID`, so the responses don't help someone guessing codes.
+
+## Added in step 1.2 (admin)
+
+- **D-35** Admins create recruiter accounts with a system-generated temporary password (16 random characters, shown once). The recruiter must set their own password before any other API works. The admin never chooses or sees the recruiter's real password.
+- **D-36** In the MVP an admin can only create **recruiters**. More admins can't be created in the app (only the bootstrap admin exists); company-level admins are Phase 3.
+- **D-37** Deactivating a company blocks its recruiters from signing in or refreshing, and signs them out. Their drives (from step 1.5) stay visible to admins. Whether open drives should also close is decided in step 1.5.
+- **D-38** A disabled recruiter's current access token keeps working until it expires (at most 15 minutes), because tokens aren't checked against the database on every request. Their refresh tokens are revoked immediately. If that window is too long, a per-request status check can be added at the cost of one lookup per request.
+- **D-39** Company names must be unique ignoring case and punctuation ("Wipro Ltd." clashes with "wipro ltd"), because each name maps to a unique slug.
+- **D-40** Audit entries never contain passwords, password hashes, OTPs or tokens. They record who, what, when, the request id, and the before and after values of changed fields.

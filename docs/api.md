@@ -19,6 +19,15 @@ Every error is RFC 7807 `application/problem+json` with a stable `code` the app 
 | `REFRESH_INVALID` | 401 | Refresh token unknown, expired, revoked or reused: sign in again |
 | `STAFF_USE_PASSWORD` | 403 | A staff account tried to sign in by OTP |
 | `ACCOUNT_DISABLED` | 403 | Account disabled by an admin |
+| `COMPANY_INACTIVE` | 403 / 409 | Recruiter's company is deactivated (sign-in), or adding a recruiter to one (409) |
+| `PASSWORD_CHANGE_REQUIRED` | 403 | Signed in with a temporary password; only `/me`, `/me/password` and `/auth/**` work |
+| `PASSWORD_TOO_WEAK` | 400 | New password breaks the policy (12+ chars, not repetitive, not the email name) |
+| `CURRENT_PASSWORD_WRONG` | 400 | Password change with the wrong current password |
+| `NO_PASSWORD` | 403 | A candidate tried to change a password (candidates have none) |
+| `COMPANY_EXISTS` | 409 | A company with the same or near-identical name exists |
+| `EMAIL_IN_USE` | 409 | An account with that email exists |
+| `NAME_INVALID` / `EMAIL_INVALID` | 400 | Name with no letters or digits; malformed email |
+| `NOT_FOUND` | 404 | The company or recruiter doesn't exist |
 | `CONFLICT` | 409 | Clashed with existing data; retry |
 | `RATE_LIMITED` | 429 | Too many attempts; the `Retry-After` header gives the wait in seconds |
 | `OTP_DELIVERY_FAILED` | 503 | The SMS or email provider is down |
@@ -74,7 +83,32 @@ Seekers sign in with a one-time code. Recruiters and admins sign in with email a
 ```
 
 ### `GET /me` (any signed-in user)
-→ `200` the `user` object above.
+→ `200` the `user` object above. For staff it also has `mustChangePassword`; for recruiters `displayName`, `companyId`, `companyName`.
+
+### `POST /me/password` (staff)
+```json
+{ "currentPassword": "…", "newPassword": "…" }
+```
+→ `200` new session with `mustChangePassword: false`. Every other session of this user is signed out. Rate-limited like login.
+
+While a staff member still has an admin-issued temporary password, their access token carries `pwd_change: true`, and every other endpoint returns `403 PASSWORD_CHANGE_REQUIRED`.
+
+## Admin
+
+All under `/api/v1/admin`, ADMIN only. Every change is written to the audit log in the same transaction.
+
+| Method & path | Body | Result |
+|---|---|---|
+| `GET /companies` | | `[{id, name, slug, active, recruiterCount, createdAt}]` by name |
+| `POST /companies` | `{name}` | `201` company. Names that differ only in case or punctuation are refused (`COMPANY_EXISTS`) |
+| `PATCH /companies/{id}` | `{name?, active?}` | company. Deactivating signs out its recruiters and blocks their sign-in |
+| `GET /recruiters?companyId=` | | `[{id, email, displayName, companyId, companyName, companyActive, status, mustChangePassword, lastLoginAt, createdAt}]` |
+| `POST /recruiters` | `{companyId, displayName, email}` | `201 {recruiter, temporaryPassword}`. The password is shown **once** and never stored in plain text or audited |
+| `PATCH /recruiters/{id}` | `{status: "ACTIVE" \| "DISABLED"}` | recruiter. Disabling signs them out everywhere |
+| `POST /recruiters/{id}/reset-password` | | `{recruiter, temporaryPassword}`. The old password stops working and they are signed out |
+| `GET /audit?entityType=&entityId=&actorId=&before=&limit=` | | `{items: [...], nextBefore}`, newest first. Pass `nextBefore` as `before` for the next page; `limit` is 1–200 (default 50) |
+
+Audit entry: `{id, at, actorId, actorRole, action, entityType, entityId, before, after, requestId}`. Actions so far: `ADMIN_BOOTSTRAPPED`, `COMPANY_CREATED`, `COMPANY_UPDATED`, `RECRUITER_CREATED`, `RECRUITER_DISABLED`, `RECRUITER_ENABLED`, `RECRUITER_PASSWORD_RESET`, `PASSWORD_CHANGED`. The table is append-only: a database trigger rejects `UPDATE` and `DELETE`.
 
 ## Route guards
 

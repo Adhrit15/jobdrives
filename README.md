@@ -45,6 +45,6 @@ cd mobile; flutter test
 ```
 
 ## Status
-Phase 1: step 1.0 (scaffold) and step 1.1 (authentication) are done. API: `docs/api.md`. Decisions: `docs/assumptions.md`.
+Phase 1: steps 1.0 (scaffold), 1.1 (authentication) and 1.2 (admin: companies, recruiters, audit log) are done. API: `docs/api.md`. Decisions: `docs/assumptions.md`.
 
 Sign in locally: candidates enter any mobile number or email. With `OTP_EMAIL_SENDER=SMTP`, email codes appear in Mailpit (http://localhost:8025); SMS codes are printed in the backend log. Staff sign in with `BOOTSTRAP_ADMIN_EMAIL` / `BOOTSTRAP_ADMIN_PASSWORD` from `infra/.env`.
