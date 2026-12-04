@@ -84,7 +84,13 @@ Your phone opens the app in its browser, served from your PC.
 - **Mobile number:** no SMS is sent yet (no SMS provider; see D-17). The code is printed in the backend's window, on a line like `DEV OTP for +91******3210: 123456`.
 - Codes expire after 5 minutes.
 
-**Installing the Android app** needs two changes first: the INTERNET permission in the main manifest, and permission for plain-HTTP traffic. Then run `flutter build apk --dart-define=API_BASE_URL=http://192.168.1.8:8080`. Until then, the browser route above is the quickest.
+**Installing the Android app (APK).** Build it on the PC, with your PC's Wi-Fi address in place of 192.168.1.8:
+
+```powershell
+cd mobile; $env:JOBDRIVE_ALLOW_HTTP="true"; flutter build apk --release --split-per-abi --dart-define=API_BASE_URL=http://192.168.1.8:8080
+```
+
+Copy `mobile/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk` to the phone (USB, Google Drive, or email to yourself), open it, and allow "Install unknown apps" for the app you opened it from when Android asks. Almost every phone from the last six years is arm64; for an old phone use `app-armeabi-v7a-release.apk`. The phone must be on the same Wi-Fi as the PC, with the backend running. `JOBDRIVE_ALLOW_HTTP` is only for this local test (D-67).
 
 ## Where the credentials are
 

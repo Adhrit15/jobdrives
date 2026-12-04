@@ -19,3 +19,6 @@ backend/out/
 
 # CVs or fixtures uploaded during manual testing
 uploads/
+
+# Built APKs to share, not source
+/dist/

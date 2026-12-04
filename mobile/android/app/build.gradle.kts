@@ -27,6 +27,10 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // Plain HTTP is only for testing against a PC on the same Wi-Fi. Build with the environment
+        // variable JOBDRIVE_ALLOW_HTTP=true to allow it; normal builds accept HTTPS only.
+        manifestPlaceholders["usesCleartextTraffic"] =
+            (System.getenv("JOBDRIVE_ALLOW_HTTP") == "true").toString()
     }
 
     buildTypes {

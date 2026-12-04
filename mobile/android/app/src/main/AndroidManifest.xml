@@ -1,6 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The app talks to the Job Drive API. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Plain HTTP is refused unless the build allows it (local Wi-Fi testing only, see build.gradle.kts). -->
     <application
-        android:label="jobdrive"
+        android:usesCleartextTraffic="${usesCleartextTraffic}"
+        android:label="Job Drives"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
