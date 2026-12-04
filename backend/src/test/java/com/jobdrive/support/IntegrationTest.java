@@ -31,6 +31,15 @@ public abstract class IntegrationTest {
 		clock.reset();
 	}
 
+	/** Signs a seeker in by OTP (creating the account on first use); returns the session JSON. */
+	protected String seekerSession(String mobile) throws Exception {
+		Api api = new Api(mvc);
+		String challenge = Api.read(Api.body(api.post("/api/v1/auth/otp/request", null,
+				"{\"destination\":\"%s\"}".formatted(mobile))), "$.challengeId");
+		return Api.body(api.post("/api/v1/auth/otp/verify", null,
+				"{\"challengeId\":\"%s\",\"code\":\"%s\"}".formatted(challenge, otpOutbox.lastCode("+91" + mobile))));
+	}
+
 	/** A fresh valid Indian mobile number, so tests never share rate-limit buckets. */
 	protected static String randomMobile() {
 		return "9" + String.format("%09d", ThreadLocalRandom.current().nextInt(1_000_000_000));

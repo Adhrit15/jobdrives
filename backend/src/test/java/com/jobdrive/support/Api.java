@@ -19,6 +19,14 @@ public record Api(MockMvc mvc) {
 		return send(MockMvcRequestBuilders.patch(url), token, json);
 	}
 
+	public ResultActions put(String url, String token, String json) throws Exception {
+		return send(MockMvcRequestBuilders.put(url), token, json);
+	}
+
+	public ResultActions delete(String url, String token) throws Exception {
+		return send(MockMvcRequestBuilders.delete(url), token, null);
+	}
+
 	public ResultActions get(String url, String token) throws Exception {
 		return send(MockMvcRequestBuilders.get(url), token, null);
 	}

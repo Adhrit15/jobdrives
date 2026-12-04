@@ -59,6 +59,9 @@ public class UserService {
 	}
 
 	public static void ensureActive(User user) {
+		if (user.getStatus() == UserStatus.DELETED) {
+			throw sessionEnded();
+		}
 		if (!user.isActive()) {
 			throw new ApiException(HttpStatus.FORBIDDEN, "ACCOUNT_DISABLED",
 					"This account is disabled. Contact the recruitment team if you think this is a mistake.");

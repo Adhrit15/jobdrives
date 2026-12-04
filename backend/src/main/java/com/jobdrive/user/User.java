@@ -46,6 +46,9 @@ public class User {
 	@Column(name = "must_change_password", nullable = false)
 	private boolean mustChangePassword;
 
+	@Column(name = "deleted_at")
+	private Instant deletedAt;
+
 	protected User() {
 	}
 
@@ -98,6 +101,21 @@ public class User {
 
 	public void setStatus(UserStatus status, Instant now) {
 		this.status = status;
+		this.updatedAt = now;
+	}
+
+	/**
+	 * "Delete my account" (D-22, D-45): the row stays so references keep working, but it no
+	 * longer identifies anyone. Signing in again with the same number starts a new account.
+	 */
+	public void markDeleted(Instant now) {
+		if (role.isStaff()) {
+			throw new IllegalStateException("staff accounts are disabled, not deleted");
+		}
+		this.status = UserStatus.DELETED;
+		this.phone = null;
+		this.email = null;
+		this.deletedAt = now;
 		this.updatedAt = now;
 	}
 

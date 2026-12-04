@@ -43,10 +43,6 @@ class AuthIntegrationTest extends IntegrationTest {
 	}
 
 	/** Signs in a seeker by phone and returns the session JSON. */
-	private String seekerSession(String mobile) throws Exception {
-		return seekerSession(mobile, mobile);
-	}
-
 	/** {@code typed} is what the candidate enters; {@code mobile} is the bare 10 digits. */
 	private String seekerSession(String typed, String mobile) throws Exception {
 		String challenge = requestOtp(typed);

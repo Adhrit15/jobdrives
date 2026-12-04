@@ -11,6 +11,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -32,6 +33,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 	@ExceptionHandler(ApiException.class)
 	ResponseEntity<ProblemDetail> handleApi(ApiException ex) {
 		ProblemDetail body = problem(ex.getStatus(), ex.getCode(), ex.getMessage());
+		if (ex instanceof FieldErrorsException fe) {
+			body.setProperty("errors", fe.getErrors());
+		}
 		var response = ResponseEntity.status(ex.getStatus());
 		if (ex instanceof RateLimitedException rl) {
 			response.header(HttpHeaders.RETRY_AFTER, String.valueOf(Math.max(1, rl.getRetryAfter().toSeconds())));
@@ -56,6 +60,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 		ProblemDetail body = problem(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Please check the highlighted fields.");
 		body.setProperty("errors", errors);
 		return ResponseEntity.badRequest().body(body);
+	}
+
+	@Override
+	protected ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException ex,
+			HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+		return ResponseEntity.badRequest()
+			.body(problem(HttpStatus.BAD_REQUEST, "MALFORMED_REQUEST", "The request could not be read. Please update the app and try again."));
 	}
 
 	public static ProblemDetail problem(HttpStatus status, String code, String detail) {
