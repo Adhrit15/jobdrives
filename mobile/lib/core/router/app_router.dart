@@ -1,14 +1,50 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../features/status/server_status_screen.dart';
+import '../../features/auth/sign_in_screen.dart';
+import '../../features/auth/staff_sign_in_screen.dart';
+import '../../features/auth/verify_otp_screen.dart';
+import '../../features/home/home_screen.dart';
+import '../auth/auth_controller.dart';
+import '../auth/session.dart';
 
-/// Role-based redirects (seeker / recruiter / admin) are added in step 1.1.
+const _publicPaths = {'/sign-in', '/sign-in/verify', '/staff-sign-in'};
+
+/// Pure redirect rules, so they can be tested without widgets.
+String? authRedirect(AuthState auth, String location) {
+  switch (auth) {
+    case AuthRestoring():
+      return location == '/splash' ? null : '/splash';
+    case SignedOut():
+      return _publicPaths.contains(location) ? null : '/sign-in';
+    case SignedIn(:final user):
+      final home = user.role.homePath;
+      // Each role may only see its own area.
+      return location.startsWith(home) ? null : home;
+  }
+}
+
 final routerProvider = Provider<GoRouter>((ref) {
+  final refresh = ValueNotifier<AuthState>(ref.read(authControllerProvider));
+  ref.listen(authControllerProvider, (_, next) => refresh.value = next);
+  ref.onDispose(refresh.dispose);
+
   return GoRouter(
-    initialLocation: '/',
+    initialLocation: '/splash',
+    refreshListenable: refresh,
+    redirect: (context, state) => authRedirect(refresh.value, state.matchedLocation),
     routes: [
-      GoRoute(path: '/', builder: (context, state) => const ServerStatusScreen()),
+      GoRoute(path: '/splash', builder: (_, _) => const SplashScreen()),
+      GoRoute(path: '/sign-in', builder: (_, _) => const SignInScreen()),
+      GoRoute(
+        path: '/sign-in/verify',
+        redirect: (_, state) => state.extra is OtpChallenge ? null : '/sign-in',
+        builder: (_, state) => VerifyOtpScreen(challenge: state.extra! as OtpChallenge),
+      ),
+      GoRoute(path: '/staff-sign-in', builder: (_, _) => const StaffSignInScreen()),
+      for (final role in Role.values)
+        GoRoute(path: role.homePath, builder: (_, _) => HomeScreen(role: role)),
     ],
   );
 });

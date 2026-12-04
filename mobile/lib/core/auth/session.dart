@@ -1,0 +1,68 @@
+enum Role {
+  seeker,
+  recruiter,
+  admin;
+
+  static Role parse(String value) => switch (value) {
+        'SEEKER' => Role.seeker,
+        'RECRUITER' => Role.recruiter,
+        'ADMIN' => Role.admin,
+        _ => throw FormatException('Unknown role: $value'),
+      };
+
+  /// Where each role lands after signing in.
+  String get homePath => '/$name';
+}
+
+class AppUser {
+  const AppUser({required this.id, required this.role, this.phone, this.email});
+
+  final String id;
+  final Role role;
+  final String? phone;
+  final String? email;
+
+  factory AppUser.fromJson(Map<String, dynamic> json) => AppUser(
+        id: json['id'] as String,
+        role: Role.parse(json['role'] as String),
+        phone: json['phone'] as String?,
+        email: json['email'] as String?,
+      );
+
+  /// What to show as "signed in as".
+  String get displayIdentifier => phone ?? email ?? '';
+}
+
+/// A signed-in session. Only [refreshToken] is persisted; the access token lives in memory.
+class Session {
+  const Session({required this.accessToken, required this.refreshToken, required this.user});
+
+  final String accessToken;
+  final String refreshToken;
+  final AppUser user;
+
+  factory Session.fromJson(Map<String, dynamic> json) => Session(
+        accessToken: json['accessToken'] as String,
+        refreshToken: json['refreshToken'] as String,
+        user: AppUser.fromJson(json['user'] as Map<String, dynamic>),
+      );
+}
+
+/// The server's answer to "send me a code".
+class OtpChallenge {
+  const OtpChallenge({
+    required this.challengeId,
+    required this.channel,
+    required this.expiresInSeconds,
+    required this.destination,
+  });
+
+  final String challengeId;
+  final String channel; // SMS or EMAIL
+  final int expiresInSeconds;
+
+  /// What the candidate typed, shown back on the code screen.
+  final String destination;
+
+  bool get isEmail => channel == 'EMAIL';
+}
