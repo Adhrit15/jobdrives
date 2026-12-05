@@ -147,7 +147,9 @@ class _BodyState extends ConsumerState<_Body> {
         IconLine(icon: Icons.event, text: formatDate(d.date)),
         IconLine(
           icon: Icons.schedule,
-          text: 'Report by ${formatTime(d.reportingTime)} · starts ${formatTime(d.startTime)} (India time)',
+          text:
+              'Report by ${formatTime(d.reportingTime)} · interviews ${formatTime(d.startTime)} – '
+              '${formatTime(d.endTime)} (India time)',
         ),
         IconLine(icon: Icons.place_outlined, text: '${d.venueName}\n${d.venueAddress}, ${d.venueCityName}'),
         if (d.manualApproval)
@@ -248,6 +250,10 @@ class _MyPlace extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(help, style: text.bodyMedium),
+            if (me.slot != null && (me.status == 'CONFIRMED' || me.status == 'PENDING')) ...[
+              const SizedBox(height: 12),
+              InterviewSlotCard(slot: me.slot!, pending: me.status == 'PENDING'),
+            ],
             if (onReconfirm != null) ...[
               const SizedBox(height: 12),
               Text(

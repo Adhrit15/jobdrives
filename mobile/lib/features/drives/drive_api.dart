@@ -33,6 +33,15 @@ abstract interface class RecruiterApi {
   Future<Enrollee> reject(String enrollmentId);
   Future<Enrollee> adjust(String enrollmentId, {int? score, String? reason, bool? shortlisted, bool clear = false});
   Future<Uri> cvUrl(String enrollmentId);
+
+  /// The drive's interview slots (D-70).
+  Future<List<SlotInfo>> slots(String driveId);
+
+  /// Moves one slot to new "HH:mm" times; everyone in it is notified.
+  Future<List<SlotInfo>> retimeSlot(String driveId, String slotId, String startTime, String endTime);
+
+  /// Puts one candidate in another slot; they are notified.
+  Future<List<SlotInfo>> moveToSlot(String enrollmentId, String slotId);
   Future<List<Announcement>> announcements(String driveId);
   Future<Announcement> announce(String driveId, String body);
   Future<MessageThread> thread(String enrollmentId);
@@ -160,6 +169,20 @@ class DioRecruiterApi implements RecruiterApi {
   @override
   Future<MessageThread> post(String id, String body) async =>
       MessageThread.fromJson(_m(await _dio.post('$_base/enrollments/$id/messages', data: {'body': body})));
+
+  @override
+  Future<List<SlotInfo>> slots(String driveId) async =>
+      _l(await _dio.get('$_base/drives/$driveId/slots'), SlotInfo.fromJson);
+
+  @override
+  Future<List<SlotInfo>> retimeSlot(String driveId, String slotId, String startTime, String endTime) async => _l(
+    await _dio.put('$_base/drives/$driveId/slots/$slotId', data: {'startTime': startTime, 'endTime': endTime}),
+    SlotInfo.fromJson,
+  );
+
+  @override
+  Future<List<SlotInfo>> moveToSlot(String enrollmentId, String slotId) async =>
+      _l(await _dio.put('$_base/enrollments/$enrollmentId/slot', data: {'slotId': slotId}), SlotInfo.fromJson);
 }
 
 class DioNotificationApi implements NotificationApi {

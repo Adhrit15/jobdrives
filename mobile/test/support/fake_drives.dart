@@ -40,6 +40,8 @@ Drive sampleDrive({
   date: DateTime(2026, 12, 14),
   startTime: '10:00:00',
   reportingTime: '09:00:00',
+  endTime: '17:00:00',
+  slotSize: 10,
   enrollmentCap: cap,
   approvalMode: approvalMode,
   status: status,
@@ -94,7 +96,15 @@ class FakeSeekerDriveApi implements SeekerDriveApi {
     nextError = null;
     if (e != null) throw e;
     enrolled.add((driveId, roleId));
-    mine = MyEnrollment('e1', roleId, 'Java Developer', drive_.manualApproval ? 'PENDING' : 'CONFIRMED', null, false);
+    mine = MyEnrollment(
+      'e1',
+      roleId,
+      'Java Developer',
+      drive_.manualApproval ? 'PENDING' : 'CONFIRMED',
+      null,
+      false,
+      const InterviewSlot('s1', 1, '10:00:00', '10:42:00'),
+    );
     drive_ = drive_.withCounts(status: 'OPEN', activeCount: drive_.activeCount + 1, slotsLeft: drive_.slotsLeft - 1);
     return _current();
   }
@@ -116,6 +126,7 @@ class FakeSeekerDriveApi implements SeekerDriveApi {
         reconfirmationDue: mine!.reconfirmationDue,
         withdrawReason: null,
         drive: drive_,
+        slot: mine!.slot,
       ),
   ];
 
@@ -148,34 +159,45 @@ class FakeSeekerDriveApi implements SeekerDriveApi {
   }
 }
 
-Enrollee sampleEnrollee(String id, {String status = 'CONFIRMED', String name = 'Ravi Kumar', int score = 82}) =>
-    Enrollee(
-      id: id,
-      roleId: 'r1',
-      roleName: 'Java Developer',
-      status: status,
-      enrolledAt: DateTime(2026, 12, 4, 10),
-      matchScore: score,
-      scoreOverride: null,
-      overrideReason: null,
-      shortlisted: false,
-      reconfirmationRequested: false,
-      reconfirmed: false,
-      waitlistPosition: null,
-      unreadMessages: 0,
-      seeker: EnrolleeProfile(
-        name: name,
-        degree: 'B.Tech',
-        branch: 'Computer Science and Engineering',
-        batchYear: 2025,
-        aggregatePct: 72.5,
-        city: 'Pune',
-        experienceMonths: 0,
-        experienceSummary: null,
-        skills: const [Named('JAVA', 'Java'), Named('SQL', 'SQL')],
-        hasCv: true,
-      ),
-    );
+const sampleSlots = [
+  SlotInfo('s1', 1, '10:00:00', '10:42:00', 10, 1),
+  SlotInfo('s2', 2, '10:42:00', '11:24:00', 10, 0),
+];
+
+Enrollee sampleEnrollee(
+  String id, {
+  String status = 'CONFIRMED',
+  String name = 'Ravi Kumar',
+  int score = 82,
+  InterviewSlot? slot = const InterviewSlot('s1', 1, '10:00:00', '10:42:00'),
+}) => Enrollee(
+  id: id,
+  roleId: 'r1',
+  roleName: 'Java Developer',
+  status: status,
+  enrolledAt: DateTime(2026, 12, 4, 10),
+  matchScore: score,
+  scoreOverride: null,
+  overrideReason: null,
+  shortlisted: false,
+  reconfirmationRequested: false,
+  reconfirmed: false,
+  waitlistPosition: null,
+  unreadMessages: 0,
+  seeker: EnrolleeProfile(
+    name: name,
+    degree: 'B.Tech',
+    branch: 'Computer Science and Engineering',
+    batchYear: 2025,
+    aggregatePct: 72.5,
+    city: 'Pune',
+    experienceMonths: 0,
+    experienceSummary: null,
+    skills: const [Named('JAVA', 'Java'), Named('SQL', 'SQL')],
+    hasCv: true,
+  ),
+  slot: slot,
+);
 
 class FakeRecruiterApi implements RecruiterApi {
   final List<Drive> list = [sampleDrive()];
@@ -231,7 +253,7 @@ class FakeRecruiterApi implements RecruiterApi {
   @override
   Future<Roster> roster(String driveId) async => Roster(await drive(driveId), enrollees);
 
-  Enrollee _with(String id, {String? status, bool? shortlisted}) {
+  Enrollee _with(String id, {String? status, bool? shortlisted, InterviewSlot? slot}) {
     final i = enrollees.indexWhere((e) => e.id == id);
     final e = enrollees[i];
     final n = Enrollee(
@@ -249,6 +271,7 @@ class FakeRecruiterApi implements RecruiterApi {
       waitlistPosition: e.waitlistPosition,
       unreadMessages: e.unreadMessages,
       seeker: e.seeker,
+      slot: slot ?? e.slot,
     );
     enrollees = [...enrollees]..[i] = n;
     return n;
@@ -287,6 +310,31 @@ class FakeRecruiterApi implements RecruiterApi {
 
   @override
   Future<MessageThread> post(String enrollmentId, String body) => thread(enrollmentId);
+
+  List<SlotInfo> slotList = [...sampleSlots];
+  final List<(String, String, String)> retimed = [];
+  final List<(String, String)> moved = [];
+
+  @override
+  Future<List<SlotInfo>> slots(String driveId) async => slotList;
+
+  @override
+  Future<List<SlotInfo>> retimeSlot(String driveId, String slotId, String startTime, String endTime) async {
+    retimed.add((slotId, startTime, endTime));
+    slotList = [
+      for (final s in slotList)
+        s.id == slotId ? SlotInfo(s.id, s.number, '$startTime:00', '$endTime:00', s.capacity, s.filled) : s,
+    ];
+    return slotList;
+  }
+
+  @override
+  Future<List<SlotInfo>> moveToSlot(String enrollmentId, String slotId) async {
+    moved.add((enrollmentId, slotId));
+    final s = slotList.firstWhere((x) => x.id == slotId);
+    _with(enrollmentId, slot: InterviewSlot(s.id, s.number, s.startTime, s.endTime));
+    return slotList;
+  }
 }
 
 class FakeNotificationApi implements NotificationApi {

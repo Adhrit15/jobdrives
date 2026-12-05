@@ -169,6 +169,61 @@ class DateTile extends StatelessWidget {
   }
 }
 
+/// The seeker's interview slot: a charcoal card with the time in lime, so it stands out (D-70).
+class InterviewSlotCard extends StatelessWidget {
+  const InterviewSlotCard({super.key, required this.slot, this.pending = false});
+
+  final InterviewSlot slot;
+
+  /// The recruiter hasn't approved the enrollment yet: the slot is held, not final.
+  final bool pending;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Semantics(
+      container: true,
+      label: 'Your interview slot: ${slot.label}${pending ? ', held while the recruiter reviews' : ''}',
+      excludeSemantics: true,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        decoration: BoxDecoration(color: Brand.ink, borderRadius: BorderRadius.circular(14)),
+        child: Row(
+          children: [
+            const Icon(Icons.schedule, color: Brand.lime),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    pending ? 'INTERVIEW SLOT (HELD)' : 'YOUR INTERVIEW SLOT',
+                    style: text.labelSmall?.copyWith(
+                      color: Brand.lime,
+                      letterSpacing: 1.2,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    slot.label,
+                    style: text.titleLarge?.copyWith(color: Colors.white, fontWeight: FontWeight.w800),
+                  ),
+                  Text(
+                    'Slot ${slot.number} · India time. We\'ll alert you if it changes.',
+                    style: text.bodySmall?.copyWith(color: Brand.onDarkMuted),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class IconLine extends StatelessWidget {
   const IconLine({super.key, required this.icon, required this.text});
 

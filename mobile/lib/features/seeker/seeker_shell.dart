@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,6 +8,7 @@ import '../../core/auth/auth_controller.dart';
 import '../../core/widgets/async_view.dart';
 import '../cv/cv_card.dart';
 import '../drives/drive_api.dart';
+import '../drives/drive_models.dart';
 import '../profile/profile_api.dart';
 import 'browse_view.dart';
 import 'my_enrollments_view.dart';
@@ -24,10 +27,62 @@ class SeekerShell extends ConsumerStatefulWidget {
 class _SeekerShellState extends ConsumerState<SeekerShell> {
   late int _tab = widget.initialTab;
 
+  /// How often alerts are checked while the app is open, so a changed interview time shows up
+  /// without a push notification (D-70).
+  static const alertCheck = Duration(seconds: 45);
+
+  Timer? _poll;
+
+  /// Alerts already seen in this session; null until the first load, which only records them.
+  Set<String>? _seen;
+
+  @override
+  void initState() {
+    super.initState();
+    _poll = Timer.periodic(alertCheck, (_) => ref.invalidate(inboxProvider));
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    super.dispose();
+  }
+
+  /// A new slot alert: refresh what shows the slot and put the news on screen at once.
+  void _onInbox(Inbox inbox) {
+    final seen = _seen;
+    _seen = {...?seen, for (final n in inbox.items) n.id};
+    if (seen == null) return;
+    final fresh = [
+      for (final n in inbox.items)
+        if (!seen.contains(n.id) && !n.read && (n.kind == 'SLOT_CHANGED' || n.kind == 'SLOT_ASSIGNED')) n,
+    ];
+    if (fresh.isEmpty) return;
+    ref.invalidate(myEnrollmentsProvider);
+    for (final n in fresh) {
+      if (n.driveId != null) ref.invalidate(seekerDriveProvider(n.driveId!));
+    }
+    final n = fresh.first;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('${n.title}: ${n.body}'),
+          duration: const Duration(seconds: 8),
+          action: n.driveId == null
+              ? null
+              : SnackBarAction(label: 'View', onPressed: () => context.push('/seeker/drives/${n.driveId}')),
+        ),
+      );
+  }
+
   static const _titles = ['Job drives', 'Enrolled', 'Alerts', 'Your profile'];
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(inboxProvider, (_, next) {
+      if (next.hasValue) _onInbox(next.requireValue);
+    });
     final unread = ref.watch(inboxProvider).value?.unread ?? 0;
     return Scaffold(
       appBar: AppBar(

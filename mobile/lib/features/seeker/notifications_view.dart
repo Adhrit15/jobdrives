@@ -88,6 +88,7 @@ class _NotificationsViewState extends ConsumerState<NotificationsView> {
     'ANNOUNCEMENT' => Icons.campaign_outlined,
     'THREAD_MESSAGE' => Icons.chat_bubble_outline,
     'RECONFIRM_REQUEST' => Icons.priority_high,
+    'SLOT_ASSIGNED' || 'SLOT_CHANGED' => Icons.schedule,
     _ => Icons.notifications_none,
   };
 }

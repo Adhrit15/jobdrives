@@ -59,6 +59,10 @@ class MyEnrollmentsView extends ConsumerWidget {
                                 icon: Icons.place_outlined,
                                 text: '${e.drive.venueName}, ${e.drive.venueCityName}',
                               ),
+                              if (e.slot != null && (e.status == 'CONFIRMED' || e.status == 'PENDING')) ...[
+                                const SizedBox(height: 10),
+                                InterviewSlotCard(slot: e.slot!, pending: e.status == 'PENDING'),
+                              ],
                               if (e.reconfirmationDue) ...[
                                 const SizedBox(height: 8),
                                 const StatusPill(

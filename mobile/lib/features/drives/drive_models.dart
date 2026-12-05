@@ -76,6 +76,8 @@ class Drive {
     required this.date,
     required this.startTime,
     required this.reportingTime,
+    required this.endTime,
+    required this.slotSize,
     required this.enrollmentCap,
     required this.approvalMode,
     required this.status,
@@ -99,6 +101,10 @@ class Drive {
   /// "HH:mm:ss" in the drive's time zone (India).
   final String startTime;
   final String reportingTime;
+
+  /// When interviews end; the day from [startTime] to here is split into slots of [slotSize] people.
+  final String endTime;
+  final int slotSize;
   final int enrollmentCap;
   final String approvalMode;
   final String status;
@@ -133,6 +139,8 @@ class Drive {
         date: date,
         startTime: startTime,
         reportingTime: reportingTime,
+        endTime: endTime,
+        slotSize: slotSize,
         enrollmentCap: enrollmentCap,
         approvalMode: approvalMode,
         status: status,
@@ -155,6 +163,8 @@ class Drive {
     date: DateTime.parse(j['date'] as String),
     startTime: j['startTime'] as String,
     reportingTime: j['reportingTime'] as String,
+    endTime: (j['endTime'] as String?) ?? '17:00:00',
+    slotSize: (j['slotSize'] as num?)?.toInt() ?? 10,
     enrollmentCap: (j['enrollmentCap'] as num).toInt(),
     approvalMode: j['approvalMode'] as String,
     status: j['status'] as String,
@@ -214,14 +224,61 @@ class RoleFit {
   );
 }
 
+/// The interview slot an active enrollment holds (D-70). Times are "HH:mm:ss" in India time.
+class InterviewSlot {
+  const InterviewSlot(this.id, this.number, this.startTime, this.endTime);
+  final String id;
+  final int number;
+  final String startTime;
+  final String endTime;
+
+  /// "10:00 am – 10:42 am"
+  String get label => '${formatTime(startTime)} – ${formatTime(endTime)}';
+
+  factory InterviewSlot.fromJson(Map<String, dynamic> j) =>
+      InterviewSlot(j['id'] as String, (j['number'] as num).toInt(), j['startTime'] as String, j['endTime'] as String);
+}
+
+/// A slot as the recruiter manages it, with how many candidates it holds.
+class SlotInfo {
+  const SlotInfo(this.id, this.number, this.startTime, this.endTime, this.capacity, this.filled);
+  final String id;
+  final int number;
+  final String startTime;
+  final String endTime;
+  final int capacity;
+  final int filled;
+
+  String get label => '${formatTime(startTime)} – ${formatTime(endTime)}';
+  bool get overfull => filled > capacity;
+
+  factory SlotInfo.fromJson(Map<String, dynamic> j) => SlotInfo(
+    j['id'] as String,
+    (j['number'] as num).toInt(),
+    j['startTime'] as String,
+    j['endTime'] as String,
+    (j['capacity'] as num).toInt(),
+    (j['filled'] as num).toInt(),
+  );
+}
+
 class MyEnrollment {
-  const MyEnrollment(this.id, this.roleId, this.roleName, this.status, this.waitlistPosition, this.reconfirmationDue);
+  const MyEnrollment(
+    this.id,
+    this.roleId,
+    this.roleName,
+    this.status,
+    this.waitlistPosition,
+    this.reconfirmationDue, [
+    this.slot,
+  ]);
   final String id;
   final String roleId;
   final String roleName;
   final String status;
   final int? waitlistPosition;
   final bool reconfirmationDue;
+  final InterviewSlot? slot;
 
   bool get isActive => const {'PENDING', 'CONFIRMED', 'WAITLISTED'}.contains(status);
 
@@ -232,6 +289,7 @@ class MyEnrollment {
     j['status'] as String,
     (j['waitlistPosition'] as num?)?.toInt(),
     (j['reconfirmationDue'] as bool?) ?? false,
+    _opt(j['slot'], InterviewSlot.fromJson),
   );
 }
 
@@ -310,6 +368,7 @@ class MineEnrollment {
     required this.reconfirmationDue,
     required this.withdrawReason,
     required this.drive,
+    this.slot,
   });
 
   final String id;
@@ -319,6 +378,7 @@ class MineEnrollment {
   final bool reconfirmationDue;
   final String? withdrawReason;
   final Drive drive;
+  final InterviewSlot? slot;
 
   factory MineEnrollment.fromJson(Map<String, dynamic> j) => MineEnrollment(
     id: j['id'] as String,
@@ -328,6 +388,7 @@ class MineEnrollment {
     reconfirmationDue: (j['reconfirmationDue'] as bool?) ?? false,
     withdrawReason: j['withdrawReason'] as String?,
     drive: Drive.fromJson(j['drive'] as Map<String, dynamic>),
+    slot: _opt(j['slot'], InterviewSlot.fromJson),
   );
 }
 
@@ -386,6 +447,7 @@ class Enrollee {
     required this.waitlistPosition,
     required this.unreadMessages,
     required this.seeker,
+    this.slot,
   });
 
   final String id;
@@ -402,6 +464,7 @@ class Enrollee {
   final int? waitlistPosition;
   final int unreadMessages;
   final EnrolleeProfile? seeker;
+  final InterviewSlot? slot;
 
   int? get effectiveScore => scoreOverride ?? matchScore;
 
@@ -420,6 +483,7 @@ class Enrollee {
     waitlistPosition: (j['waitlistPosition'] as num?)?.toInt(),
     unreadMessages: (j['unreadMessages'] as num?)?.toInt() ?? 0,
     seeker: _opt(j['seeker'], EnrolleeProfile.fromJson),
+    slot: _opt(j['slot'], InterviewSlot.fromJson),
   );
 }
 

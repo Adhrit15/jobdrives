@@ -27,13 +27,16 @@ class RecruiterDriveScreen extends ConsumerStatefulWidget {
 
 enum _Filter { all, confirmed, pending, waitlisted, shortlisted, other }
 
+enum _Sort { score, slot, newest }
+
 class _RecruiterDriveScreenState extends ConsumerState<RecruiterDriveScreen> {
   AsyncValue<Roster> _roster = const AsyncLoading();
   LiveConnection? _live;
   StreamSubscription<LiveUpdate>? _sub;
   final Set<String> _fresh = {};
   _Filter _filter = _Filter.all;
-  bool _byScore = true;
+  _Sort _sort = _Sort.score;
+  List<SlotInfo> _slots = const [];
   bool _wasConnected = false;
 
   RecruiterApi get _api => ref.read(recruiterApiProvider);
@@ -48,7 +51,55 @@ class _RecruiterDriveScreenState extends ConsumerState<RecruiterDriveScreen> {
     final next = await AsyncValue.guard(() => _api.roster(widget.driveId));
     if (!mounted) return;
     setState(() => _roster = next);
+    _loadSlots();
     if (next.hasValue && _live == null && !next.requireValue.drive.isDraft) _connect();
+  }
+
+  /// Interview slots and how full they are; refreshed whenever the roster changes.
+  Future<void> _loadSlots() async {
+    try {
+      final s = await _api.slots(widget.driveId);
+      if (mounted) setState(() => _slots = s);
+    } catch (_) {
+      // The slot list is a convenience: the roster still shows each candidate's slot.
+    }
+  }
+
+  Future<void> _retime(SlotInfo slot) async {
+    final times = await showDialog<(TimeOfDay, TimeOfDay)>(
+      context: context,
+      builder: (_) => _RetimeDialog(slot: slot),
+    );
+    if (times == null) return;
+    String hhmm(TimeOfDay t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+    try {
+      final s = await _api.retimeSlot(widget.driveId, slot.id, hhmm(times.$1), hhmm(times.$2));
+      setState(() => _slots = s);
+      _say(slot.filled == 0 ? 'Slot ${slot.number} moved' : 'Slot ${slot.number} moved. ${slot.filled} notified.');
+      final r = await _api.roster(widget.driveId);
+      if (mounted) setState(() => _roster = AsyncData(r));
+    } catch (e) {
+      _say(friendlyError(e));
+    }
+  }
+
+  Future<void> _move(Enrollee e) async {
+    if (_slots.isEmpty) await _loadSlots();
+    if (!mounted) return;
+    final target = await showDialog<SlotInfo>(
+      context: context,
+      builder: (_) => _MoveDialog(slots: _slots, current: e.slot?.id, name: e.seeker?.name ?? 'this candidate'),
+    );
+    if (target == null || target.id == e.slot?.id) return;
+    try {
+      final s = await _api.moveToSlot(e.id, target.id);
+      setState(() => _slots = s);
+      final r = await _api.roster(widget.driveId);
+      if (mounted) setState(() => _roster = AsyncData(r));
+      _say('Moved to slot ${target.number}. ${e.seeker?.name ?? 'The candidate'} has been notified.');
+    } catch (err) {
+      _say(friendlyError(err));
+    }
   }
 
   void _connect() {
@@ -62,6 +113,7 @@ class _RecruiterDriveScreenState extends ConsumerState<RecruiterDriveScreen> {
         _roster = AsyncData(current.apply(u));
         if (isNew) _fresh.add(u.enrollee!.id);
       });
+      _loadSlots();
       if (isNew) {
         SemanticsService.sendAnnouncement(
           View.of(context),
@@ -245,8 +297,14 @@ class _RecruiterDriveScreenState extends ConsumerState<RecruiterDriveScreen> {
         )
         .toList();
     list.sort(
-      (a, b) =>
-          _byScore ? (b.effectiveScore ?? -1).compareTo(a.effectiveScore ?? -1) : b.enrolledAt.compareTo(a.enrolledAt),
+      (a, b) => switch (_sort) {
+        _Sort.score => (b.effectiveScore ?? -1).compareTo(a.effectiveScore ?? -1),
+        _Sort.newest => b.enrolledAt.compareTo(a.enrolledAt),
+        _Sort.slot =>
+          (a.slot?.number ?? 1 << 20).compareTo(b.slot?.number ?? 1 << 20) != 0
+              ? (a.slot?.number ?? 1 << 20).compareTo(b.slot?.number ?? 1 << 20)
+              : a.enrolledAt.compareTo(b.enrolledAt),
+      },
     );
 
     return ListView(
@@ -268,9 +326,14 @@ class _RecruiterDriveScreenState extends ConsumerState<RecruiterDriveScreen> {
         ),
         const SizedBox(height: 8),
         IconLine(icon: Icons.event, text: '${formatDate(d.date)} · report by ${formatTime(d.reportingTime)}'),
+        IconLine(
+          icon: Icons.schedule,
+          text: 'Interviews ${formatTime(d.startTime)} – ${formatTime(d.endTime)} · ${d.slotSize} per slot',
+        ),
         IconLine(icon: Icons.place_outlined, text: '${d.venueName}, ${d.venueCityName}'),
         const SizedBox(height: 8),
         SlotsBar(drive: d),
+        if (_slots.isNotEmpty) _SlotList(slots: _slots, editable: d.closeReason != 'CUTOFF', onEdit: _retime),
         if (d.isDraft) ...[
           const SizedBox(height: 16),
           Card(
@@ -320,9 +383,13 @@ class _RecruiterDriveScreenState extends ConsumerState<RecruiterDriveScreen> {
         Align(
           alignment: Alignment.centerLeft,
           child: TextButton.icon(
-            onPressed: () => setState(() => _byScore = !_byScore),
+            onPressed: () => setState(() => _sort = _Sort.values[(_sort.index + 1) % _Sort.values.length]),
             icon: const Icon(Icons.sort),
-            label: Text(_byScore ? 'Sorted by match score' : 'Sorted by newest'),
+            label: Text(switch (_sort) {
+              _Sort.score => 'Sorted by match score',
+              _Sort.slot => 'Sorted by interview slot',
+              _Sort.newest => 'Sorted by newest',
+            }),
           ),
         ),
         if (list.isEmpty)
@@ -350,6 +417,7 @@ class _RecruiterDriveScreenState extends ConsumerState<RecruiterDriveScreen> {
             onScore: () => _adjustScore(e),
             onCv: () => _openCv(e),
             onMessage: () => context.push('/recruiter/enrollments/${e.id}/messages'),
+            onSlot: e.slot != null && d.closeReason != 'CUTOFF' ? () => _move(e) : null,
           ),
       ],
     );
@@ -407,11 +475,13 @@ class _EnrolleeCard extends StatelessWidget {
     required this.onScore,
     required this.onCv,
     required this.onMessage,
+    required this.onSlot,
   });
 
   final Enrollee e;
   final bool isNew;
   final VoidCallback onApprove, onReject, onShortlist, onScore, onCv, onMessage;
+  final VoidCallback? onSlot;
 
   @override
   Widget build(BuildContext context) {
@@ -478,6 +548,12 @@ class _EnrolleeCard extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 EnrollmentStatusPill(status: e.status, waitlistPosition: e.waitlistPosition),
+                if (e.slot != null)
+                  StatusPill(
+                    label: 'Slot ${e.slot!.number} · ${e.slot!.label}',
+                    tone: PillTone.info,
+                    icon: Icons.schedule,
+                  ),
                 if (e.reconfirmed)
                   const StatusPill(label: 'Reconfirmed', tone: PillTone.good, icon: Icons.check)
                 else if (e.reconfirmationRequested && e.status == 'CONFIRMED')
@@ -519,6 +595,12 @@ class _EnrolleeCard extends StatelessWidget {
                   label: Text(e.shortlisted ? 'Shortlisted' : 'Shortlist'),
                 ),
                 TextButton.icon(onPressed: onScore, icon: const Icon(Icons.tune), label: const Text('Score')),
+                if (onSlot != null)
+                  TextButton.icon(
+                    onPressed: onSlot,
+                    icon: const Icon(Icons.swap_vert),
+                    label: const Text('Change slot'),
+                  ),
               ],
             ),
           ],
@@ -615,6 +697,140 @@ class _ScoreDialogState extends State<_ScoreDialog> {
         onPressed: () => Navigator.pop(context, (_value.round(), _reason.text.trim())),
         child: const Text('Save'),
       ),
+    ],
+  );
+}
+
+/// The drive's interview slots with how full each is; each can be moved to new times.
+class _SlotList extends StatelessWidget {
+  const _SlotList({required this.slots, required this.editable, required this.onEdit});
+
+  final List<SlotInfo> slots;
+  final bool editable;
+  final ValueChanged<SlotInfo> onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    final seated = slots.fold<int>(0, (n, s) => n + s.filled);
+    final text = Theme.of(context).textTheme;
+    return ExpansionTile(
+      tilePadding: EdgeInsets.zero,
+      leading: const Icon(Icons.view_timeline_outlined),
+      title: Text('Interview slots (${slots.length})'),
+      subtitle: Text('$seated ${seated == 1 ? 'candidate' : 'candidates'} placed, earliest enrolled first'),
+      children: [
+        for (final s in slots)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text('Slot ${s.number} · ${s.label}'),
+            subtitle: Text(
+              '${s.filled} of ${s.capacity}${s.overfull ? ' (over capacity)' : ''}',
+              style: s.overfull ? text.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.error) : null,
+            ),
+            trailing: editable
+                ? IconButton(
+                    tooltip: 'Change the time of slot ${s.number}',
+                    icon: const Icon(Icons.edit_outlined),
+                    onPressed: () => onEdit(s),
+                  )
+                : null,
+          ),
+      ],
+    );
+  }
+}
+
+class _RetimeDialog extends StatefulWidget {
+  const _RetimeDialog({required this.slot});
+
+  final SlotInfo slot;
+
+  @override
+  State<_RetimeDialog> createState() => _RetimeDialogState();
+}
+
+class _RetimeDialogState extends State<_RetimeDialog> {
+  late TimeOfDay _start = _parse(widget.slot.startTime);
+  late TimeOfDay _end = _parse(widget.slot.endTime);
+
+  static TimeOfDay _parse(String hhmmss) {
+    final p = hhmmss.split(':');
+    return TimeOfDay(hour: int.parse(p[0]), minute: int.parse(p[1]));
+  }
+
+  String _label(TimeOfDay t) =>
+      formatTime('${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}:00');
+
+  bool get _valid => _end.hour * 60 + _end.minute > _start.hour * 60 + _start.minute;
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text('Change slot ${widget.slot.number}'),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.schedule),
+          title: const Text('Starts'),
+          trailing: Text(_label(_start)),
+          onTap: () async {
+            final t = await showTimePicker(context: context, initialTime: _start);
+            if (t != null) setState(() => _start = t);
+          },
+        ),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.flag_outlined),
+          title: const Text('Ends'),
+          trailing: Text(_label(_end)),
+          onTap: () async {
+            final t = await showTimePicker(context: context, initialTime: _end);
+            if (t != null) setState(() => _end = t);
+          },
+        ),
+        const SizedBox(height: 8),
+        Text(
+          !_valid
+              ? 'The end time must be after the start time.'
+              : widget.slot.filled == 0
+              ? 'No one is in this slot yet.'
+              : 'The ${widget.slot.filled} ${widget.slot.filled == 1 ? 'candidate' : 'candidates'} in this slot '
+                    'will get a notification with the new time.',
+        ),
+      ],
+    ),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+      FilledButton(onPressed: _valid ? () => Navigator.pop(context, (_start, _end)) : null, child: const Text('Save')),
+    ],
+  );
+}
+
+class _MoveDialog extends StatelessWidget {
+  const _MoveDialog({required this.slots, required this.current, required this.name});
+
+  final List<SlotInfo> slots;
+  final String? current;
+  final String name;
+
+  @override
+  Widget build(BuildContext context) => SimpleDialog(
+    title: Text('Move $name to'),
+    children: [
+      for (final s in slots)
+        SimpleDialogOption(
+          onPressed: () => Navigator.pop(context, s),
+          child: Row(
+            children: [
+              Icon(s.id == current ? Icons.radio_button_checked : Icons.radio_button_unchecked, size: 20),
+              const SizedBox(width: 12),
+              Expanded(child: Text('Slot ${s.number} · ${s.label}')),
+              Text('${s.filled}/${s.capacity}'),
+            ],
+          ),
+        ),
     ],
   );
 }

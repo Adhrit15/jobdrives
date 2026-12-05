@@ -88,8 +88,11 @@ class _DriveFormScreenState extends ConsumerState<DriveFormScreen> {
   late final _cap = TextEditingController(text: e == null ? '' : '${e!.enrollmentCap}');
   late String? _city = e?.venueCity;
   late DateTime? _date = e?.date;
-  late TimeOfDay? _reporting = e == null ? const TimeOfDay(hour: 9, minute: 0) : _parse(e!.reportingTime);
-  late TimeOfDay? _start = e == null ? const TimeOfDay(hour: 10, minute: 0) : _parse(e!.startTime);
+  // A new drive runs 9 to 5 by default, with people asked to report half an hour early.
+  late TimeOfDay? _reporting = e == null ? const TimeOfDay(hour: 8, minute: 30) : _parse(e!.reportingTime);
+  late TimeOfDay? _start = e == null ? const TimeOfDay(hour: 9, minute: 0) : _parse(e!.startTime);
+  late TimeOfDay? _end = e == null ? const TimeOfDay(hour: 17, minute: 0) : _parse(e!.endTime);
+  late final _slotSize = TextEditingController(text: '${e?.slotSize ?? 10}');
   late bool _manual = e?.manualApproval ?? false;
   late final List<_RoleDraft> _roles = e == null ? [_RoleDraft()] : [for (final r in e!.roles) _RoleDraft(from: r)];
   late final List<_FaqDraft> _faqs = e == null ? [] : [for (final f in e!.faqs) _FaqDraft(f)];
@@ -108,7 +111,7 @@ class _DriveFormScreenState extends ConsumerState<DriveFormScreen> {
 
   @override
   void dispose() {
-    for (final c in [_title, _description, _venueName, _venueAddress, _cap]) {
+    for (final c in [_title, _description, _venueName, _venueAddress, _cap, _slotSize]) {
       c.dispose();
     }
     for (final r in _roles) {
@@ -131,7 +134,9 @@ class _DriveFormScreenState extends ConsumerState<DriveFormScreen> {
         : '${_date!.year}-${_date!.month.toString().padLeft(2, '0')}-${_date!.day.toString().padLeft(2, '0')}',
     'startTime': _start == null ? null : _hhmm(_start!),
     'reportingTime': _reporting == null ? null : _hhmm(_reporting!),
+    'endTime': _end == null ? null : _hhmm(_end!),
     'enrollmentCap': int.tryParse(_cap.text.trim()),
+    'slotSize': int.tryParse(_slotSize.text.trim()),
     'approvalMode': _manual ? 'MANUAL' : 'AUTO',
     'roles': [for (final r in _roles) r.toJson()],
     'faqs': [
@@ -262,9 +267,25 @@ class _DriveFormScreenState extends ConsumerState<DriveFormScreen> {
                       onTap: () async {
                         final t = await showTimePicker(
                           context: context,
-                          initialTime: _start ?? const TimeOfDay(hour: 10, minute: 0),
+                          initialTime: _start ?? const TimeOfDay(hour: 9, minute: 0),
                         );
                         if (t != null) setState(() => _start = t);
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _PickerTile(
+                      icon: Icons.flag_outlined,
+                      label: 'Ends at',
+                      value: _end == null ? '—' : formatTime('${_hhmm(_end!)}:00'),
+                      error: _err('endTime'),
+                      onTap: () async {
+                        final t = await showTimePicker(
+                          context: context,
+                          initialTime: _end ?? const TimeOfDay(hour: 17, minute: 0),
+                        );
+                        if (t != null) setState(() => _end = t);
                       },
                     ),
                   ),
@@ -308,8 +329,44 @@ class _DriveFormScreenState extends ConsumerState<DriveFormScreen> {
                   helperMaxLines: 2,
                 ),
                 forceErrorText: _err('enrollmentCap'),
+                onChanged: (_) => setState(() {}),
                 validator: (v) => (int.tryParse(v ?? '') ?? 0) < 1 ? 'Enter the enrollment cap' : null,
               ),
+              _Section('Interview slots'),
+              TextFormField(
+                controller: _slotSize,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: const InputDecoration(
+                  labelText: 'People per slot',
+                  helperText:
+                      'The day from start to end is split into slots this size. Whoever enrolls first gets '
+                      'the earliest free slot.',
+                  helperMaxLines: 3,
+                ),
+                forceErrorText: _err('slotSize'),
+                onChanged: (_) => setState(() {}),
+                validator: (v) {
+                  final n = int.tryParse(v ?? '') ?? 0;
+                  return n < 1 || n > 100 ? 'Enter a number from 1 to 100' : null;
+                },
+              ),
+              const SizedBox(height: 8),
+              _SlotPreview(
+                start: _start,
+                end: _end,
+                cap: int.tryParse(_cap.text.trim()),
+                size: int.tryParse(_slotSize.text.trim()),
+              ),
+              if (e != null && !e!.isDraft)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    'Changing the hours, the cap or people per slot plans every slot again. Candidates whose '
+                    'time moves get a notification.',
+                    style: text.bodySmall,
+                  ),
+                ),
               const SizedBox(height: 12),
               Text('Approval', style: text.labelLarge),
               const SizedBox(height: 4),
@@ -703,5 +760,52 @@ class _MultiCodePickerState extends State<MultiCodePicker> {
         ),
       ],
     );
+  }
+}
+
+/// "10 slots of about 48 minutes", worked out the same way as the server (D-70).
+class _SlotPreview extends StatelessWidget {
+  const _SlotPreview({required this.start, required this.end, required this.cap, required this.size});
+
+  final TimeOfDay? start;
+  final TimeOfDay? end;
+  final int? cap;
+  final int? size;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final s = start, e = end, c = cap, n = size;
+    String message;
+    var warn = false;
+    if (s == null || e == null || c == null || c < 1 || n == null || n < 1) {
+      message = 'Enter the cap and people per slot to see the slots.';
+    } else {
+      final minutes = (e.hour * 60 + e.minute) - (s.hour * 60 + s.minute);
+      final slots = (c + n - 1) ~/ n;
+      if (minutes <= 0) {
+        message = 'The end time must be after the start time.';
+        warn = true;
+      } else {
+        final each = minutes ~/ slots;
+        warn = each < 5;
+        message = warn
+            ? '$slots slots would be under 5 minutes each. Put more people in each slot or end later.'
+            : '$slots ${slots == 1 ? 'slot' : 'slots'} of about ${_duration(each)}, up to $n ${n == 1 ? 'person' : 'people'} each.';
+      }
+    }
+    return Row(
+      children: [
+        Icon(warn ? Icons.warning_amber_rounded : Icons.view_timeline_outlined, size: 18),
+        const SizedBox(width: 8),
+        Expanded(child: Text(message, style: text.bodyMedium)),
+      ],
+    );
+  }
+
+  static String _duration(int minutes) {
+    if (minutes < 60) return '$minutes min';
+    final h = minutes ~/ 60, m = minutes % 60;
+    return m == 0 ? '$h h' : '$h h $m min';
   }
 }

@@ -66,6 +66,75 @@ void main() {
       expect(drives.posted, ['Is parking available?']);
       expect(find.text('Is parking available?'), findsOneWidget);
     });
+
+    testWidgets('an enrolled seeker sees their interview slot', (tester) async {
+      drives.mine = const MyEnrollment(
+        'e1',
+        'r1',
+        'Java Developer',
+        'CONFIRMED',
+        null,
+        false,
+        InterviewSlot('s2', 2, '10:42:00', '11:24:00'),
+      );
+      await openDrive(tester);
+      expect(find.text('YOUR INTERVIEW SLOT'), findsOneWidget);
+      expect(find.text('10:42 am – 11:24 am'), findsOneWidget);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Enrolled'));
+      await tester.pumpAndSettle();
+      expect(find.text('10:42 am – 11:24 am'), findsOneWidget, reason: 'the Enrolled tab shows it too');
+    });
+
+    testWidgets('a changed interview time pops up in the app and refreshes the slot', (tester) async {
+      final notices = FakeNotificationApi();
+      drives.mine = const MyEnrollment(
+        'e1',
+        'r1',
+        'Java Developer',
+        'CONFIRMED',
+        null,
+        false,
+        InterviewSlot('s1', 1, '10:00:00', '10:42:00'),
+      );
+      final store = MemoryTokenStore('saved');
+      auth.refreshable['saved'] = sessionFor(Role.seeker, phone: '+919876543210');
+      await pumpApp(tester, api: auth, store: store, seekerDriveApi: drives, notificationApi: notices);
+      await tester.tap(find.text('Enrolled'));
+      await tester.pumpAndSettle();
+      expect(find.text('10:00 am – 10:42 am'), findsOneWidget);
+
+      // The recruiter moves the slot; the next alert check picks it up.
+      drives.mine = const MyEnrollment(
+        'e1',
+        'r1',
+        'Java Developer',
+        'CONFIRMED',
+        null,
+        false,
+        InterviewSlot('s1', 1, '11:30:00', '12:15:00'),
+      );
+      notices.items = [
+        Notice(
+          'n1',
+          'SLOT_CHANGED',
+          'Interview time changed',
+          'Your interview slot for Wipro walk-in drive is now 11:30 AM to 12:15 PM on Mon 14 Dec (was 10:00 AM).',
+          'd1',
+          'e1',
+          DateTime(2026, 12, 6, 10),
+          false,
+        ),
+      ];
+      await tester.pump(const Duration(seconds: 46));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Interview time changed: Your interview slot'), findsOneWidget);
+      expect(find.text('11:30 am – 12:15 pm'), findsOneWidget);
+      expect(find.text('10:00 am – 10:42 am'), findsNothing);
+    });
   });
 
   group('recruiter', () {
@@ -108,6 +177,9 @@ void main() {
       await tester.tap(find.text('Bengaluru').last);
       await tester.pumpAndSettle();
       await type(find.widgetWithText(TextFormField, 'Enrollment cap'), '100');
+      final preview = find.text('10 slots of about 48 min, up to 10 people each.');
+      await tester.ensureVisible(preview);
+      expect(preview, findsOneWidget);
 
       Future<void> fillRole(String name) async {
         await type(find.widgetWithText(TextFormField, 'Role name').last, name);
@@ -129,6 +201,9 @@ void main() {
 
       final body = recruiter.created.single;
       expect(body['enrollmentCap'], 100);
+      expect(body['startTime'], '09:00');
+      expect(body['endTime'], '17:00', reason: 'a drive runs 9 to 5 unless the recruiter changes it');
+      expect(body['slotSize'], 10);
       expect(body['venueCity'], 'BENGALURU');
       final roles = body['roles'] as List;
       expect(roles.map((r) => (r as Map)['name']), ['Java Developer', 'Technical Support']);
@@ -169,6 +244,32 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(recruiter.announced, ['Bring a printed CV']);
+    });
+
+    testWidgets("shows each candidate's slot and moves one to another slot", (tester) async {
+      await openRoster(tester);
+      expect(find.text('Slot 1 · 10:00 am – 10:42 am'), findsOneWidget);
+
+      await tapVisible(tester, find.text('Change slot'));
+      await tester.tap(find.text('Slot 2 · 10:42 am – 11:24 am'));
+      await tester.pumpAndSettle();
+
+      expect(recruiter.moved, [('e1', 's2')]);
+      expect(find.text('Slot 2 · 10:42 am – 11:24 am'), findsOneWidget);
+      expect(find.textContaining('has been notified'), findsOneWidget);
+    });
+
+    testWidgets('lists the interview slots and saves new times for one', (tester) async {
+      await openRoster(tester);
+      await tapVisible(tester, find.text('Interview slots (2)'));
+      expect(find.text('1 of 10'), findsOneWidget);
+      await tapVisible(tester, find.byTooltip('Change the time of slot 2'));
+      expect(find.text('Change slot 2'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.pumpAndSettle();
+
+      expect(recruiter.retimed, [('s2', '10:42', '11:24')]);
+      expect(find.text('Slot 2 moved'), findsOneWidget);
     });
   });
 }
