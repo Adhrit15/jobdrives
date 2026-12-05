@@ -15,7 +15,7 @@ JDK 21, Docker Desktop, Flutter stable (3.50 or later).
 ## Try it now
 
 - **Web, for everyone:** https://jobdrives-demo.onrender.com. It's on a free plan, so the first visit after a quiet spell takes about a minute.
-- **Android app:** [JobDrives-arm64.apk](https://github.com/Adhrit15/jobdrives/releases/download/demo-v1/JobDrives-arm64.apk). For older phones, use [JobDrives-armv7.apk](https://github.com/Adhrit15/jobdrives/releases/download/demo-v1/JobDrives-armv7.apk).
+- **Android app:** [JobDrives-arm64.apk](https://github.com/Adhrit15/jobdrives/releases/latest/download/JobDrives-arm64.apk). For older phones, use [JobDrives-armv7.apk](https://github.com/Adhrit15/jobdrives/releases/latest/download/JobDrives-armv7.apk).
 - **Accounts:** see the table below. The sign-in screens list them too.
 
 ## Put it online for anyone to try (free)
