@@ -39,7 +39,8 @@ public class DriveStore {
 
 	/** The parts of a drive row that rules and locking need. */
 	public record DriveRow(UUID id, UUID companyId, String status, String closeReason, String approvalMode,
-			int enrollmentCap, int activeCount, Instant startsAt, Instant reportingAt, String title) {
+			int enrollmentCap, int activeCount, Instant startsAt, Instant reportingAt, String title, Instant endsAt,
+			int slotSize) {
 
 		public boolean isOpen() {
 			return "OPEN".equals(status);
@@ -51,14 +52,16 @@ public class DriveStore {
 	}
 
 	private static final String ROW_COLUMNS = """
-			id, company_id, status, close_reason, approval_mode, enrollment_cap, active_count, starts_at, reporting_at, title
+			id, company_id, status, close_reason, approval_mode, enrollment_cap, active_count, starts_at, reporting_at, title,
+			ends_at, slot_size
 			""";
 
 	private static DriveRow row(ResultSet rs, int n) throws SQLException {
 		return new DriveRow(rs.getObject("id", UUID.class), rs.getObject("company_id", UUID.class),
 				rs.getString("status"), rs.getString("close_reason"), rs.getString("approval_mode"),
 				rs.getInt("enrollment_cap"), rs.getInt("active_count"), rs.getTimestamp("starts_at").toInstant(),
-				rs.getTimestamp("reporting_at").toInstant(), rs.getString("title"));
+				rs.getTimestamp("reporting_at").toInstant(), rs.getString("title"), rs.getTimestamp("ends_at").toInstant(),
+				rs.getInt("slot_size"));
 	}
 
 	public Optional<DriveRow> find(UUID id) {
@@ -75,12 +78,13 @@ public class DriveStore {
 	}
 
 	public void insert(UUID id, UUID companyId, UUID createdBy, DriveInput in, Instant startsAt, Instant reportingAt,
-			String zone, Instant now) {
+			Instant endsAt, String zone, Instant now) {
 		jdbc.sql("""
 				insert into drives (id, company_id, created_by, title, description, venue_name, venue_address, venue_city,
-				                    time_zone, starts_at, reporting_at, enrollment_cap, approval_mode, status, created_at, updated_at)
+				                    time_zone, starts_at, reporting_at, ends_at, slot_size, enrollment_cap, approval_mode, status,
+				                    created_at, updated_at)
 				values (:id, :company, :by, :title, :description, :venueName, :venueAddress, :venueCity,
-				        :zone, :startsAt, :reportingAt, :cap, :mode, 'DRAFT', :now, :now)
+				        :zone, :startsAt, :reportingAt, :endsAt, :slotSize, :cap, :mode, 'DRAFT', :now, :now)
 				""")
 			.param("id", id)
 			.param("company", companyId)
@@ -93,17 +97,21 @@ public class DriveStore {
 			.param("zone", zone)
 			.param("startsAt", Timestamp.from(startsAt))
 			.param("reportingAt", Timestamp.from(reportingAt))
+			.param("endsAt", Timestamp.from(endsAt))
+			.param("slotSize", in.slotSize())
 			.param("cap", in.enrollmentCap())
 			.param("mode", in.approvalMode().name())
 			.param("now", Timestamp.from(now))
 			.update();
 	}
 
-	public void updateDetails(UUID id, DriveInput in, Instant startsAt, Instant reportingAt, Instant now) {
+	public void updateDetails(UUID id, DriveInput in, Instant startsAt, Instant reportingAt, Instant endsAt,
+			Instant now) {
 		jdbc.sql("""
 				update drives set title = :title, description = :description, venue_name = :venueName,
 				       venue_address = :venueAddress, venue_city = :venueCity, starts_at = :startsAt,
-				       reporting_at = :reportingAt, enrollment_cap = :cap, approval_mode = :mode, updated_at = :now
+				       reporting_at = :reportingAt, ends_at = :endsAt, slot_size = :slotSize, enrollment_cap = :cap,
+				       approval_mode = :mode, updated_at = :now
 				where id = :id
 				""")
 			.param("id", id)
@@ -114,6 +122,8 @@ public class DriveStore {
 			.param("venueCity", in.venueCity())
 			.param("startsAt", Timestamp.from(startsAt))
 			.param("reportingAt", Timestamp.from(reportingAt))
+			.param("endsAt", Timestamp.from(endsAt))
+			.param("slotSize", in.slotSize())
 			.param("cap", in.enrollmentCap())
 			.param("mode", in.approvalMode().name())
 			.param("now", Timestamp.from(now))
@@ -287,6 +297,7 @@ public class DriveStore {
 				ZoneId zone = ZoneId.of(rs.getString("time_zone"));
 				Instant starts = rs.getTimestamp("starts_at").toInstant();
 				Instant reporting = rs.getTimestamp("reporting_at").toInstant();
+				Instant ends = rs.getTimestamp("ends_at").toInstant();
 				int cap = rs.getInt("enrollment_cap");
 				int active = rs.getInt("active_count");
 				String city = rs.getString("venue_city");
@@ -294,7 +305,8 @@ public class DriveStore {
 						rs.getString("title"), rs.getString("description"), rs.getString("venue_name"),
 						rs.getString("venue_address"), city, refs.name(Kind.CITY, city).orElse(city), zone.getId(),
 						starts.atZone(zone).toLocalDate(), starts.atZone(zone).toLocalTime(),
-						reporting.atZone(zone).toLocalTime(), starts, reporting, cap, rs.getString("approval_mode"),
+						reporting.atZone(zone).toLocalTime(), ends.atZone(zone).toLocalTime(), starts, reporting, ends,
+						rs.getInt("slot_size"), cap, rs.getString("approval_mode"),
 						rs.getString("status"), rs.getString("close_reason"), active, Math.max(0, cap - active),
 						roles.getOrDefault(id, List.of()), faqs.getOrDefault(id, List.of()),
 						rs.getTimestamp("created_at").toInstant()));

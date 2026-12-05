@@ -42,6 +42,19 @@ public class DriveService {
 	public record DriveStateChanged(UUID driveId, String status, String closeReason) {
 	}
 
+	/**
+	 * Published inside the transaction, with the drive locked, when a drive is created or its
+	 * interview day changes (start, end, cap or slot size): the slots are planned again (D-70).
+	 */
+	public record DriveScheduleChanged(UUID driveId, UUID recruiterId) {
+	}
+
+	/** Slots shorter than this are refused when a drive is saved. */
+	public static final int MIN_SLOT_MINUTES = 5;
+
+	/** Default people per interview slot. */
+	public static final int DEFAULT_SLOT_SIZE = 10;
+
 	private final DriveStore store;
 	private final JdbcClient jdbc;
 	private final ReferenceData refs;
@@ -100,9 +113,10 @@ public class DriveService {
 		Instant[] times = validate(in, null);
 		UUID id = UUID.randomUUID();
 		Instant now = clock.instant();
-		store.insert(id, companyOf(recruiterId), recruiterId, in, times[0], times[1], ZONE, now);
+		store.insert(id, companyOf(recruiterId), recruiterId, in, times[0], times[1], times[2], ZONE, now);
 		store.replaceRoles(id, in.roles());
 		store.replaceFaqs(id, in.faqs());
+		events.publishEvent(new DriveScheduleChanged(id, recruiterId));
 		audit.record(new Actor(recruiterId, "RECRUITER"), "DRIVE_CREATED", "DRIVE", id, null, summary(in));
 		return store.view(id).orElseThrow();
 	}
@@ -129,7 +143,12 @@ public class DriveService {
 			throw new FieldErrorsException(
 					Map.of("approvalMode", "Approval mode can't change after people have enrolled"));
 		}
-		store.updateDetails(driveId, in, times[0], times[1], clock.instant());
+		store.updateDetails(driveId, in, times[0], times[1], times[2], clock.instant());
+		boolean scheduleChanged = !d.startsAt().equals(times[0]) || !d.endsAt().equals(times[2])
+				|| d.enrollmentCap() != in.enrollmentCap() || d.slotSize() != in.slotSize();
+		if (scheduleChanged) {
+			events.publishEvent(new DriveScheduleChanged(driveId, recruiterId));
+		}
 		if (!published) {
 			store.replaceRoles(driveId, in.roles());
 		}
@@ -232,9 +251,14 @@ public class DriveService {
 		List<DriveInput.FaqInput> faqs = DriveStore.list(in.faqs()).stream()
 			.map(f -> new DriveInput.FaqInput(f.question().strip(), f.answer().strip()))
 			.toList();
+		// Interviews run for eight hours by default, but never past midnight.
+		java.time.LocalTime end = in.endTime() != null ? in.endTime()
+				: in.startTime().isAfter(java.time.LocalTime.of(15, 59)) ? java.time.LocalTime.of(23, 59)
+						: in.startTime().plusHours(8);
 		return new DriveInput(tidy(in.title()), in.description().strip(), tidy(in.venueName()), in.venueAddress().strip(),
-				in.venueCity(), in.date(), in.startTime(), in.reportingTime(), in.enrollmentCap(),
-				in.approvalMode() == null ? DriveInput.ApprovalMode.AUTO : in.approvalMode(), roles, faqs);
+				in.venueCity(), in.date(), in.startTime(), in.reportingTime(), end, in.enrollmentCap(),
+				in.approvalMode() == null ? DriveInput.ApprovalMode.AUTO : in.approvalMode(),
+				in.slotSize() == null ? DEFAULT_SLOT_SIZE : in.slotSize(), roles, faqs);
 	}
 
 	private static String tidy(String s) {
@@ -245,7 +269,7 @@ public class DriveService {
 		return DriveStore.list(l).stream().map(String::strip).distinct().sorted().toList();
 	}
 
-	/** Returns [startsAt, reportingAt]. */
+	/** Returns [startsAt, reportingAt, endsAt]. */
 	private Instant[] validate(DriveInput in, DriveStore.DriveRow existing) {
 		Map<String, String> errors = new LinkedHashMap<>();
 		if (!refs.isActive(Kind.CITY, in.venueCity())) {
@@ -254,8 +278,20 @@ public class DriveService {
 		ZoneId zone = ZoneId.of(ZONE);
 		Instant starts = in.date().atTime(in.startTime()).atZone(zone).toInstant();
 		Instant reporting = in.date().atTime(in.reportingTime()).atZone(zone).toInstant();
+		Instant ends = in.date().atTime(in.endTime()).atZone(zone).toInstant();
 		if (reporting.isAfter(starts)) {
 			errors.put("reportingTime", "Reporting time must be at or before the start time");
+		}
+		if (!ends.isAfter(starts)) {
+			errors.put("endTime", "The end time must be after the start time");
+		}
+		else {
+			long minutes = java.time.Duration.between(starts, ends).toMinutes();
+			int slots = slotCount(in.enrollmentCap(), in.slotSize());
+			if (minutes / slots < MIN_SLOT_MINUTES) {
+				errors.put("slotSize", "That makes " + slots + " slots shorter than " + MIN_SLOT_MINUTES
+						+ " minutes. Put more people in each slot or end the day later");
+			}
 		}
 		boolean timeChanged = existing == null || !existing.reportingAt().equals(reporting);
 		if (timeChanged && !reporting.isAfter(clock.instant())) {
@@ -301,7 +337,12 @@ public class DriveService {
 		if (!errors.isEmpty()) {
 			throw new FieldErrorsException(errors);
 		}
-		return new Instant[] { starts, reporting };
+		return new Instant[] { starts, reporting, ends };
+	}
+
+	/** How many interview slots a drive gets: enough for its whole cap. */
+	public static int slotCount(int cap, int slotSize) {
+		return (cap + slotSize - 1) / slotSize;
 	}
 
 	private static boolean sameRoles(DriveView current, DriveInput in) {
@@ -337,6 +378,8 @@ public class DriveService {
 		m.put("title", in.title());
 		m.put("date", String.valueOf(in.date()));
 		m.put("startTime", String.valueOf(in.startTime()));
+		m.put("endTime", String.valueOf(in.endTime()));
+		m.put("slotSize", in.slotSize());
 		m.put("venueCity", in.venueCity());
 		m.put("enrollmentCap", in.enrollmentCap());
 		m.put("approvalMode", in.approvalMode().name());
@@ -349,6 +392,8 @@ public class DriveService {
 		m.put("title", v.title());
 		m.put("date", String.valueOf(v.date()));
 		m.put("startTime", String.valueOf(v.startTime()));
+		m.put("endTime", String.valueOf(v.endTime()));
+		m.put("slotSize", v.slotSize());
 		m.put("venueCity", v.venueCity());
 		m.put("enrollmentCap", v.enrollmentCap());
 		m.put("approvalMode", v.approvalMode());

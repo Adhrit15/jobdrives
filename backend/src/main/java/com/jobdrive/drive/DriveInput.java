@@ -17,7 +17,9 @@ import jakarta.validation.constraints.Size;
 
 /**
  * What a recruiter enters for a drive. Date and times are local to the drive's time zone
- * (D-08); the server turns them into instants.
+ * (D-08); the server turns them into instants. Interviews run from {@code startTime} to
+ * {@code endTime} (default: eight hours after the start) in slots of about {@code slotSize}
+ * people (default 10), D-70.
  */
 public record DriveInput(
 		@NotBlank(message = "Enter a title") @Size(max = 120, message = "Keep the title under 120 characters") String title,
@@ -28,8 +30,10 @@ public record DriveInput(
 		@NotNull(message = "Choose the date") LocalDate date,
 		@NotNull(message = "Choose the start time") LocalTime startTime,
 		@NotNull(message = "Choose the reporting time") LocalTime reportingTime,
+		LocalTime endTime,
 		@NotNull(message = "Enter the enrollment cap") @Min(value = 1, message = "The cap must be at least 1") @Max(value = 5000, message = "The cap can be at most 5000") Integer enrollmentCap,
 		ApprovalMode approvalMode,
+		@Min(value = 1, message = "Put at least 1 person in each slot") @Max(value = 100, message = "Put at most 100 people in each slot") Integer slotSize,
 		@NotEmpty(message = "Add at least one role") @Size(max = 10, message = "A drive can have at most 10 roles") List<@Valid RoleInput> roles,
 		@Size(max = 30, message = "A drive can have at most 30 FAQs") List<@Valid FaqInput> faqs) {
 

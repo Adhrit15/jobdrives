@@ -42,6 +42,13 @@ class LiveBroadcaster {
 	}
 
 	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+	void onSlots(com.jobdrive.slot.SlotService.SlotsChanged e) {
+		for (java.util.UUID id : e.enrollmentIds()) {
+			safely(() -> send("ENROLLMENT", e.driveId(), queries.enrollee(id).orElse(null)));
+		}
+	}
+
+	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
 	void onDrive(DriveService.DriveStateChanged e) {
 		safely(() -> send("DRIVE", e.driveId(), null));
 	}

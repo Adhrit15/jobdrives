@@ -30,7 +30,7 @@ public class SeekerDriveService {
 
 	/** The seeker's own enrollment in a drive, if any. */
 	public record MyEnrollment(UUID id, UUID roleId, String roleName, String status, Integer waitlistPosition,
-			boolean reconfirmationDue) {
+			boolean reconfirmationDue, InterviewSlot slot) {
 	}
 
 	/** Lets the enrollment module add the seeker's own enrollments without a cycle. */

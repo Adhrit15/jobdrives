@@ -10,8 +10,8 @@ import java.util.UUID;
 /** A drive as recruiters and seekers see it. Local date and times are in {@code timeZone}. */
 public record DriveView(UUID id, UUID companyId, String companyName, String title, String description,
 		String venueName, String venueAddress, String venueCity, String venueCityName, String timeZone,
-		LocalDate date, LocalTime startTime, LocalTime reportingTime, Instant startsAt, Instant reportingAt,
-		int enrollmentCap, String approvalMode, String status, String closeReason, int activeCount, int slotsLeft,
+		LocalDate date, LocalTime startTime, LocalTime reportingTime, LocalTime endTime, Instant startsAt,
+		Instant reportingAt, Instant endsAt, int slotSize, int enrollmentCap, String approvalMode, String status, String closeReason, int activeCount, int slotsLeft,
 		List<RoleView> roles, List<Faq> faqs, Instant createdAt) {
 
 	public record Named(String code, String name) {

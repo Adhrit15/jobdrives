@@ -27,6 +27,7 @@ import com.jobdrive.auth.otp.Destination;
 import com.jobdrive.cv.CvService;
 import com.jobdrive.seeker.ProfileRequest;
 import com.jobdrive.seeker.SeekerProfileService;
+import com.jobdrive.slot.SlotService;
 import com.jobdrive.user.User;
 import com.jobdrive.user.UserService;
 
@@ -55,6 +56,9 @@ class DemoData implements ApplicationRunner {
 	private static final String ADMIN = "00000000-0000-4000-8000-00000000a000";
 	private static final String RECRUITER = "00000000-0000-4000-8000-00000000a001";
 
+	private static final List<String> DRIVES = List.of("00000000-0000-4000-8000-00000000d001",
+			"00000000-0000-4000-8000-00000000d002", "00000000-0000-4000-8000-00000000d003");
+
 	private final JdbcClient jdbc;
 	private final PasswordEncoder passwords;
 	private final TransactionTemplate tx;
@@ -62,9 +66,10 @@ class DemoData implements ApplicationRunner {
 	private final UserService users;
 	private final SeekerProfileService profiles;
 	private final CvService cvs;
+	private final SlotService slots;
 
 	DemoData(JdbcClient jdbc, PasswordEncoder passwords, TransactionTemplate tx, AuditService audit,
-			UserService users, SeekerProfileService profiles, CvService cvs, Environment env) {
+			UserService users, SeekerProfileService profiles, CvService cvs, SlotService slots, Environment env) {
 		if (Arrays.asList(env.getActiveProfiles()).contains("prod")) {
 			throw new IllegalStateException("DEMO_MODE must not be used with the prod profile");
 		}
@@ -75,6 +80,7 @@ class DemoData implements ApplicationRunner {
 		this.users = users;
 		this.profiles = profiles;
 		this.cvs = cvs;
+		this.slots = slots;
 	}
 
 	@Override
@@ -82,6 +88,9 @@ class DemoData implements ApplicationRunner {
 		log.warn("DEMO MODE is on: sign-in codes are shown in the app and demo accounts are public");
 		tx.executeWithoutResult(s -> {
 			staffAndDrives();
+			for (String drive : DRIVES) {
+				slots.rebuildIfStale(UUID.fromString(drive));
+			}
 			audit.record(AuditService.Actor.SYSTEM, "DEMO_DATA_RESET", "COMPANY", UUID.fromString(COMPANY), null,
 					Map.of("accounts", List.of(ADMIN_EMAIL, RECRUITER_EMAIL, SEEKER_EMAIL)));
 		});
@@ -181,13 +190,13 @@ class DemoData implements ApplicationRunner {
 			ON CONFLICT DO NOTHING;
 
 			INSERT INTO drives (id, company_id, created_by, title, description, venue_name, venue_address, venue_city,
-			                    starts_at, reporting_at, enrollment_cap, approval_mode, status, active_count,
+			                    starts_at, reporting_at, ends_at, enrollment_cap, approval_mode, status, active_count,
 			                    created_at, updated_at, opened_at)
 			VALUES ('00000000-0000-4000-8000-00000000d001', '%1$s', '%3$s',
 			        'Freshers walk-in: Java and Technical Support',
 			        'Walk-in interviews for 2024 to 2026 graduates. Aptitude test, technical round and HR round on the same day.',
 			        'Wipro Electronic City Campus', 'Doddakannelli, Sarjapur Road', 'BENGALURU',
-			        %4$s, %5$s, 100, 'AUTO', 'OPEN', 0, now(), now(), now())
+			        %4$s, %5$s, %10$s, 100, 'AUTO', 'OPEN', 0, now(), now(), now())
 			ON CONFLICT DO NOTHING;
 
 			INSERT INTO drive_roles (id, drive_id, position, name, description, openings, min_experience_months, min_pct,
@@ -216,13 +225,13 @@ class DemoData implements ApplicationRunner {
 			ON CONFLICT DO NOTHING;
 
 			INSERT INTO drives (id, company_id, created_by, title, description, venue_name, venue_address, venue_city,
-			                    starts_at, reporting_at, enrollment_cap, approval_mode, status, active_count,
+			                    starts_at, reporting_at, ends_at, enrollment_cap, approval_mode, status, active_count,
 			                    created_at, updated_at, opened_at)
 			VALUES ('00000000-0000-4000-8000-00000000d002', '%1$s', '%3$s',
 			        'Customer Support walk-in (voice and non-voice)',
 			        'Any graduate can apply. Communication round, typing test and HR round.',
 			        'Wipro Kodathi Campus', 'Sarjapur Road, Kodathi', 'BENGALURU',
-			        %6$s, %7$s, 40, 'MANUAL', 'OPEN', 0, now(), now(), now())
+			        %6$s, %7$s, %11$s, 40, 'MANUAL', 'OPEN', 0, now(), now(), now())
 			ON CONFLICT DO NOTHING;
 
 			INSERT INTO drive_roles (id, drive_id, position, name, description, openings, min_experience_months, min_pct,
@@ -237,13 +246,13 @@ class DemoData implements ApplicationRunner {
 			ON CONFLICT DO NOTHING;
 
 			INSERT INTO drives (id, company_id, created_by, title, description, venue_name, venue_address, venue_city,
-			                    starts_at, reporting_at, enrollment_cap, approval_mode, status, active_count,
+			                    starts_at, reporting_at, ends_at, enrollment_cap, approval_mode, status, active_count,
 			                    created_at, updated_at, opened_at)
 			VALUES ('00000000-0000-4000-8000-00000000d003', '%1$s', '%3$s',
 			        'Data and testing walk-in',
 			        'For graduates who enjoy numbers and finding bugs. Online test, case discussion and HR round.',
 			        'Wipro Gachibowli Campus', 'Gachibowli, Financial District', 'HYDERABAD',
-			        %8$s, %9$s, 60, 'AUTO', 'OPEN', 0, now(), now(), now())
+			        %8$s, %9$s, %12$s, 60, 'AUTO', 'OPEN', 0, now(), now(), now())
 			ON CONFLICT DO NOTHING;
 
 			INSERT INTO drive_roles (id, drive_id, position, name, description, openings, min_experience_months, min_pct,
@@ -264,13 +273,13 @@ class DemoData implements ApplicationRunner {
 			  ('00000000-0000-4000-8000-00000000e005', 'SQL', 'PREFERRED')
 			ON CONFLICT DO NOTHING;
 
-			UPDATE drives SET starts_at = %4$s, reporting_at = %5$s, updated_at = now()
+			UPDATE drives SET starts_at = %4$s, reporting_at = %5$s, ends_at = %10$s, updated_at = now()
 			WHERE id = '00000000-0000-4000-8000-00000000d001' AND starts_at < now() + interval '3 days';
 
-			UPDATE drives SET starts_at = %6$s, reporting_at = %7$s, updated_at = now()
+			UPDATE drives SET starts_at = %6$s, reporting_at = %7$s, ends_at = %11$s, updated_at = now()
 			WHERE id = '00000000-0000-4000-8000-00000000d002' AND starts_at < now() + interval '3 days';
 
-			UPDATE drives SET starts_at = %8$s, reporting_at = %9$s, updated_at = now()
+			UPDATE drives SET starts_at = %8$s, reporting_at = %9$s, ends_at = %12$s, updated_at = now()
 			WHERE id = '00000000-0000-4000-8000-00000000d003' AND starts_at < now() + interval '3 days';
 
 			UPDATE drives SET status = 'OPEN', close_reason = NULL, closed_at = NULL, updated_at = now()
@@ -278,6 +287,6 @@ class DemoData implements ApplicationRunner {
 			      '00000000-0000-4000-8000-00000000d002', '00000000-0000-4000-8000-00000000d003')
 			  AND status <> 'OPEN' AND active_count < enrollment_cap;
 			""".formatted(COMPANY, ADMIN, RECRUITER, day(12, 10), day(12, 9), day(14, 10), day(14, 9), day(16, 11),
-			day(16, 10));
+			day(16, 10), day(12, 17), day(14, 17), day(16, 17));
 
 }

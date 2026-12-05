@@ -34,6 +34,7 @@ import com.jobdrive.match.MatchScorer;
 import com.jobdrive.match.SeekerFacts;
 import com.jobdrive.match.SeekerFactsService;
 import com.jobdrive.notify.NotificationService;
+import com.jobdrive.slot.SlotService;
 
 /**
  * The enrollment lifecycle. Every change that affects a drive's counts first locks the drive
@@ -71,13 +72,15 @@ public class EnrollmentService {
 	private final CvService cvs;
 	private final AuditService audit;
 	private final NotificationService notifications;
+	private final SlotService slots;
 	private final ApplicationEventPublisher events;
 	private final Clock clock;
 	private final Duration reconfirmBefore;
 	private final Duration reconfirmDeadlineBefore;
 
 	EnrollmentService(JdbcClient jdbc, DriveStore drives, DriveService driveService, SeekerFactsService facts,
-			CvService cvs, AuditService audit, NotificationService notifications, ApplicationEventPublisher events,
+			CvService cvs, AuditService audit, NotificationService notifications, SlotService slots,
+			ApplicationEventPublisher events,
 			Clock clock, @Value("${jobdrive.enrollment.reconfirm-before:24h}") Duration reconfirmBefore,
 			@Value("${jobdrive.enrollment.reconfirm-deadline-before:12h}") Duration reconfirmDeadlineBefore) {
 		this.jdbc = jdbc;
@@ -87,6 +90,7 @@ public class EnrollmentService {
 		this.cvs = cvs;
 		this.audit = audit;
 		this.notifications = notifications;
+		this.slots = slots;
 		this.events = events;
 		this.clock = clock;
 		this.reconfirmBefore = reconfirmBefore;
@@ -131,17 +135,18 @@ public class EnrollmentService {
 		String status = "MANUAL".equals(d.approvalMode()) ? "PENDING" : "CONFIRMED";
 		UUID id = insert(driveId, roleId, seekerId, status, p.score(), d);
 		drives.addToActiveCount(driveId, 1);
+		String slot = slotSentence(slots.assign(d, id));
 		Actor seeker = new Actor(seekerId, "SEEKER");
 		audit.record(seeker, "ENROLLED", "ENROLLMENT", id, null,
 				Map.of("driveId", driveId, "roleId", roleId, "status", status));
 		cvs.extendRetention(seekerId);
 		if ("CONFIRMED".equals(status)) {
 			notifications.notify(seekerId, "ENROLLMENT_CONFIRMED", "You're enrolled",
-					"Your place at " + d.title() + " is confirmed. Check the reporting time and venue.", driveId, id);
+					"Your place at " + d.title() + " is confirmed." + slot, driveId, id);
 		}
 		else {
 			notifications.notify(seekerId, "ENROLLMENT_PENDING", "Enrollment received",
-					"The recruiter will review your enrollment for " + d.title() + ".", driveId, id);
+					"The recruiter will review your enrollment for " + d.title() + "." + slot, driveId, id);
 		}
 		if (d.activeCount() + 1 >= d.enrollmentCap()) {
 			driveService.changeStatus(Actor.SYSTEM, driveId, "CLOSED", "CAP_REACHED", "DRIVE_CLOSED");
@@ -220,7 +225,8 @@ public class EnrollmentService {
 		audit.record(new Actor(recruiterId, "RECRUITER"), "ENROLLMENT_APPROVED", "ENROLLMENT", e.id(),
 				Map.of("status", "PENDING"), Map.of("status", "CONFIRMED"));
 		notifications.notify(e.seekerId(), "ENROLLMENT_APPROVED", "You're approved",
-				"Your place at " + d.title() + " is confirmed.", d.id(), e.id());
+				"Your place at " + d.title() + " is confirmed." + slotSentence(slots.slotOf(e.id()).orElse(null)), d.id(),
+				e.id());
 		events.publishEvent(new EnrollmentChanged(d.id(), e.id()));
 	}
 
@@ -233,6 +239,7 @@ public class EnrollmentService {
 			throw new ApiException(HttpStatus.CONFLICT, "NOT_PENDING", "Only a pending enrollment can be rejected.");
 		}
 		setStatus(e, "REJECTED", recruiterId, null);
+		slots.release(e.id());
 		drives.addToActiveCount(d.id(), -1);
 		audit.record(new Actor(recruiterId, "RECRUITER"), "ENROLLMENT_REJECTED", "ENROLLMENT", e.id(),
 				Map.of("status", "PENDING"), Map.of("status", "REJECTED"));
@@ -453,6 +460,7 @@ public class EnrollmentService {
 			.param("id", e.id())
 			.update();
 		if (counted) {
+			slots.release(e.id());
 			drives.addToActiveCount(d.id(), -1);
 		}
 		audit.record(actor, "ENROLLMENT_WITHDRAWN", "ENROLLMENT", e.id(), Map.of("status", e.status()),
@@ -485,11 +493,13 @@ public class EnrollmentService {
 					markReconfirmed(w.id());
 				}
 				drives.addToActiveCount(driveId, 1);
+				String slot = slotSentence(slots.assign(d, w.id()));
 				audit.record(Actor.SYSTEM, "WAITLIST_PROMOTED", "ENROLLMENT", w.id(), Map.of("status", "WAITLISTED"),
 						Map.of("status", status));
 				notifications.notify(w.seekerId(), "WAITLIST_PROMOTED", "A place opened up for you",
-						"CONFIRMED".equals(status) ? "Your place at " + d.title() + " is now confirmed."
-								: "You moved off the waitlist for " + d.title() + ". The recruiter will review your enrollment.",
+						("CONFIRMED".equals(status) ? "Your place at " + d.title() + " is now confirmed."
+								: "You moved off the waitlist for " + d.title() + ". The recruiter will review your enrollment.")
+								+ slot,
 						driveId, w.id());
 				events.publishEvent(new EnrollmentChanged(driveId, w.id()));
 			}
@@ -501,6 +511,10 @@ public class EnrollmentService {
 				driveService.changeStatus(Actor.SYSTEM, driveId, "CLOSED", "CAP_REACHED", "DRIVE_CLOSED");
 			}
 		}
+	}
+
+	private static String slotSentence(com.jobdrive.drive.InterviewSlot s) {
+		return s == null ? "" : " Your interview slot is " + SlotService.describe(s) + ".";
 	}
 
 	private void markReconfirmed(UUID id) {
