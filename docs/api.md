@@ -164,24 +164,26 @@ Body:
 ```json
 { "title": "Wipro walk-in drive", "description": "…", "venueName": "Wipro EC Campus", "venueAddress": "…",
   "venueCity": "BENGALURU", "date": "2026-12-14", "startTime": "10:00", "reportingTime": "09:00",
-  "enrollmentCap": 100, "approvalMode": "AUTO",
+  "endTime": "17:00", "enrollmentCap": 100, "approvalMode": "AUTO", "slotSize": 10,
   "roles": [ { "name": "Java Developer", "description": "…", "openings": 5, "minExperienceMonths": 0, "minPct": 60,
                "degrees": ["BTECH", "BE"], "branches": [], "batchYears": [2025, 2026],
                "requiredSkills": ["JAVA", "SQL"], "preferredSkills": ["SPRING"] } ],
   "faqs": [ { "question": "What should I bring?", "answer": "Two copies of your CV." } ] }
 ```
 
-The response adds `id, companyName, status (DRAFT|OPEN|CLOSED), closeReason (CAP_REACHED|CUTOFF|MANUAL), activeCount, slotsLeft, startsAt, reportingAt`, and per role `id` with code lists resolved to `{code, name}`.
+The response adds `id, companyName, status (DRAFT|OPEN|CLOSED), closeReason (CAP_REACHED|CUTOFF|MANUAL), activeCount, slotsLeft, startsAt, reportingAt, endsAt`, and per role `id` with code lists resolved to `{code, name}`.
+
+`endTime` defaults to 8 hours after the start; `slotSize` (1–100) defaults to 10. The day is split into `ceil(enrollmentCap / slotSize)` equal interview slots (D-70). Errors: `errors.endTime` when it isn't after the start, `errors.slotSize` when slots would be shorter than 5 minutes. Changing the hours, cap or slot size re-plans every slot.
 
 ## Browsing and enrolling (seeker)
 
 | Method and path | What |
 |---|---|
-| `GET /seeker/drives?role=&city=&from=&to=&eligibleOnly=&sort=match\|date` | `{ hasCv, drives: [ { drive, fits[], bestScore, eligibleForAny, myEnrollment } ] }` |
+| `GET /seeker/drives?role=&city=&from=&to=&eligibleOnly=&sort=match\|date` | `{ hasCv, drives: [ { drive, fits[], bestScore, eligibleForAny, myEnrollment } ] }`; `myEnrollment.slot` is the interview slot |
 | `GET /seeker/drives/{id}` | One drive with fits and `myEnrollment` |
 | `POST /seeker/drives/{id}/enroll` `{ "roleId": "…" }` | Enroll; returns the drive view. Errors: `PROFILE_REQUIRED`, `CV_REQUIRED`, `ROLE_NOT_FOUND`, `NOT_ELIGIBLE` 422 with `reasons[]`, `ALREADY_ENROLLED`, `DRIVE_FULL`, `DRIVE_CLOSED` |
 | `POST /seeker/drives/{id}/waitlist` `{ "roleId": "…" }` | Join the waitlist of a full drive (`SLOTS_AVAILABLE` if it isn't full) |
-| `GET /seeker/enrollments` | My enrollments with their drives, `waitlistPosition`, `reconfirmationDue` |
+| `GET /seeker/enrollments` | My enrollments with their drives, `waitlistPosition`, `reconfirmationDue`, `slot` |
 | `POST /seeker/enrollments/{id}/withdraw` | Frees the place; the waitlist moves up (204) |
 | `POST /seeker/enrollments/{id}/reconfirm` | Answers the 24-hour reconfirmation request (204) |
 | `GET /seeker/drives/{id}/announcements` | Once enrolled |
@@ -199,6 +201,18 @@ Each fit: `{ roleId, eligible, reasons[], match: { score, requiredPct, preferred
 | `GET /recruiter/enrollments/{id}/cv-url` | 5-minute signed link; audited as `CV_VIEWED` |
 | `GET`, `POST /recruiter/drives/{id}/announcements` | Notifies every active enrollee |
 | `GET`, `POST /recruiter/enrollments/{id}/messages` | The query thread |
+
+Each enrollee also has `slot: { id, number, startTime, endTime, startsAt, endsAt }` (null when waitlisted, withdrawn or rejected); the roster is ordered by slot.
+
+## Interview slots (recruiter)
+
+| Method and path | What |
+|---|---|
+| `GET /recruiter/drives/{id}/slots` | `[ { id, number, startTime, endTime, startsAt, endsAt, capacity, filled } ]` |
+| `PUT /recruiter/drives/{id}/slots/{slotId}` `{ "startTime": "11:30", "endTime": "12:15" }` | Changes one slot's times on the drive's date and notifies everyone in it (`SLOT_CHANGED`). Returns the slot list |
+| `PUT /recruiter/enrollments/{id}/slot` `{ "slotId": "…" }` | Moves one candidate to another slot of the same drive (may exceed its size) and notifies them. Returns the slot list |
+
+Unknown slots answer `SLOT_NOT_FOUND` 404; after the drive has taken place both changes answer `DRIVE_FINISHED` 409.
 
 ## Live updates (STOMP over WebSocket)
 
@@ -219,7 +233,7 @@ Connect to `ws://<host>/ws` with the header `Authorization: Bearer <access token
 | `POST /notifications/read` | Marks all read (204) |
 | `PUT /devices` `{ "token": "<FCM token>", "platform": "ANDROID" }` · `DELETE /devices?token=` | Push registration |
 
-Kinds: `ENROLLMENT_CONFIRMED`, `ENROLLMENT_PENDING`, `ENROLLMENT_APPROVED`, `ENROLLMENT_REJECTED`, `WAITLISTED`, `WAITLIST_PROMOTED`, `DRIVE_FULL`, `RECONFIRM_REQUEST`, `PLACE_RELEASED`, `ANNOUNCEMENT`, `THREAD_MESSAGE`.
+Kinds: `ENROLLMENT_CONFIRMED`, `ENROLLMENT_PENDING`, `ENROLLMENT_APPROVED`, `ENROLLMENT_REJECTED`, `WAITLISTED`, `WAITLIST_PROMOTED`, `DRIVE_FULL`, `RECONFIRM_REQUEST`, `PLACE_RELEASED`, `ANNOUNCEMENT`, `THREAD_MESSAGE`, `SLOT_ASSIGNED`, `SLOT_CHANGED`.
 
 ## Admin
 
