@@ -54,6 +54,12 @@ class DbCvStorage implements CvStorage {
 	}
 
 	@Override
+	public byte[] get(String storageKey) {
+		return jdbc.sql("SELECT bytes FROM cv_blobs WHERE storage_key = :k").param("k", storageKey)
+			.query(byte[].class).single();
+	}
+
+	@Override
 	public void delete(String storageKey) {
 		jdbc.sql("DELETE FROM cv_blobs WHERE storage_key = :k").param("k", storageKey).update();
 	}

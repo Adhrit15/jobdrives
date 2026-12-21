@@ -14,9 +14,19 @@ jobdrive:
       verify-per-ip: { capacity: 100000, period: 1h }
       login-per-ip: { capacity: 100000, period: 1h }
       login-per-account: { capacity: 100000, period: 1h }
+      signup-per-ip: { capacity: 100000, period: 1h }
     bootstrap-admin:
       email: Admin@Test.Local
       password: test-admin-password-123
+      name: Test Admin
+      company-name: Platform Owner Co
+      company-website: platform-owner.example
+  # Fakes stand in for Google (AuthTestConfig); these only switch the features on.
+  google:
+    client-id: test-client.apps.googleusercontent.com
+    client-secret: test-client-secret
+  connector-key: test-only-connector-key-0123456789
+  drive-export-delay: 1h
   # Tests swap in an in-memory CvStorage; these only let the S3 client build.
   storage:
     access-key: test-access-key

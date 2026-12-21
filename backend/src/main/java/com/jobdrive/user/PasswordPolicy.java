@@ -7,10 +7,10 @@ import org.springframework.http.HttpStatus;
 
 import com.jobdrive.common.ApiException;
 
-/** Staff password rules (D-30) and admin-issued temporary passwords. */
+/** Password rules for every account (D-30, D-71) and admin-issued temporary passwords. */
 public final class PasswordPolicy {
 
-	public static final int MIN_LENGTH = 12;
+	public static final int MIN_LENGTH = 10;
 	public static final int MAX_LENGTH = 128;
 
 	/** No 0/O, 1/l/I: temporary passwords are read out or typed from a message. */

@@ -37,6 +37,79 @@ public class AuthTestConfig {
 		return new MemoryCvStorage();
 	}
 
+	@Bean
+	@Primary
+	FakeGoogleIdTokens fakeGoogleIdTokens() {
+		return new FakeGoogleIdTokens();
+	}
+
+	@Bean
+	@Primary
+	FakeGoogleDrive fakeGoogleDrive() {
+		return new FakeGoogleDrive();
+	}
+
+	/** ID tokens are "google:sub:email:name" (or "google-unverified:..."); anything else is refused. */
+	public static class FakeGoogleIdTokens implements com.jobdrive.auth.google.GoogleIdTokens {
+
+		public static String token(String sub, String email, String name) {
+			return "google:" + sub + ":" + email + ":" + name;
+		}
+
+		@Override
+		public GoogleIdentity verify(String idToken) {
+			String[] p = idToken.split(":", 4);
+			if (p.length != 4 || !p[0].startsWith("google")) {
+				throw new com.jobdrive.common.ApiException(org.springframework.http.HttpStatus.UNAUTHORIZED,
+						"GOOGLE_TOKEN_INVALID", "Google sign-in didn't work.");
+			}
+			return new GoogleIdentity(p[1], p[2], p[0].equals("google"), p[3]);
+		}
+
+	}
+
+	/** Records uploads instead of calling Google. */
+	public static class FakeGoogleDrive implements com.jobdrive.gdrive.GoogleDriveClient {
+
+		public final java.util.List<String> uploads = new java.util.concurrent.CopyOnWriteArrayList<>();
+		public volatile boolean failAuth;
+
+		@Override
+		public String consentUrl(String state, String redirectUri) {
+			return "https://accounts.test/consent?state=" + state + "&redirect_uri=" + redirectUri;
+		}
+
+		@Override
+		public Tokens exchange(String code, String redirectUri) {
+			return new Tokens("refresh-" + code, "access-" + code, "hr@company.test");
+		}
+
+		@Override
+		public String accessToken(String refreshToken) {
+			if (failAuth) {
+				throw new DriveException("invalid_grant", true);
+			}
+			return "access-" + refreshToken;
+		}
+
+		@Override
+		public Folder createFolder(String accessToken, String name) {
+			return new Folder("folder-1", "https://drive.test/folder-1");
+		}
+
+		@Override
+		public String upload(String accessToken, String folderId, String name, String mime, byte[] bytes,
+				String description) {
+			uploads.add(folderId + "/" + name);
+			return "file-" + uploads.size();
+		}
+
+		@Override
+		public void revoke(String refreshToken) {
+		}
+
+	}
+
 	/** Keeps CV files in memory; signed URLs point at a fake host. */
 	public static class MemoryCvStorage implements com.jobdrive.cv.CvStorage {
 
@@ -50,6 +123,11 @@ public class AuthTestConfig {
 		@Override
 		public void delete(String key) {
 			files.remove(key);
+		}
+
+		@Override
+		public byte[] get(String key) {
+			return files.get(key);
 		}
 
 		@Override

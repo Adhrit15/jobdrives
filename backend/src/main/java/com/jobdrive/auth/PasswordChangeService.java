@@ -47,11 +47,9 @@ class PasswordChangeService {
 	Changed change(UUID userId, String currentPassword, String newPassword) {
 		User user = users.findById(userId).orElseThrow();
 		UserService.ensureActive(user);
-		if (!user.getRole().isStaff()) {
-			throw new ApiException(HttpStatus.FORBIDDEN, "NO_PASSWORD",
-					"Candidate accounts sign in with a one-time code and have no password.");
-		}
-		if (!passwords.matches(currentPassword == null ? "" : currentPassword, user.getPasswordHash())) {
+		// Accounts made with Google or a code have no password yet: they may set one (D-71).
+		if (user.getPasswordHash() != null
+				&& !passwords.matches(currentPassword == null ? "" : currentPassword, user.getPasswordHash())) {
 			throw new ApiException(HttpStatus.BAD_REQUEST, "CURRENT_PASSWORD_WRONG", "Your current password is wrong.");
 		}
 		PasswordPolicy.check(newPassword, user.getEmail());

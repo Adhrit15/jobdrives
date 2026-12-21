@@ -14,4 +14,8 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
 	boolean existsByRole(Role role);
 
+	Optional<User> findByGoogleSub(String googleSub);
+
+	Optional<User> findFirstByRole(Role role);
+
 }

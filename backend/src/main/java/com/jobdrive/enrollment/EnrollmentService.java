@@ -429,8 +429,9 @@ public class EnrollmentService {
 		try {
 			jdbc.sql("""
 					insert into enrollments (id, drive_id, role_id, seeker_id, status, match_score, enrolled_at, updated_at,
-					                         reconfirm_requested_at, reconfirmed_at)
-					values (:id, :d, :r, :s, :status, :score, :now, :now, :late, :late)
+					                         reconfirm_requested_at, reconfirmed_at, token_no)
+					values (:id, :d, :r, :s, :status, :score, :now, :now, :late, :late,
+					        (select coalesce(max(token_no), 0) + 1 from enrollments where drive_id = :d))
 					""")
 				.param("id", id)
 				.param("d", driveId)
@@ -440,6 +441,19 @@ public class EnrollmentService {
 				.param("score", score)
 				.param("now", Timestamp.from(now))
 				.param("late", late ? Timestamp.from(now) : null)
+				.update();
+			// The company keeps a copy of the CV in its Google Drive, if it connected one (D-76).
+			jdbc.sql("""
+					insert into cv_exports (id, company_id, enrollment_id, created_at, next_try_at)
+					select :x, d.company_id, :id, :now, :now from drives d join companies c on c.id = d.company_id
+					where d.id = :d and c.drive_folder_id is not null
+					  and exists (select 1 from cv_documents cv where cv.seeker_id = :s)
+					""")
+				.param("x", UUID.randomUUID())
+				.param("id", id)
+				.param("d", driveId)
+				.param("s", seekerId)
+				.param("now", Timestamp.from(now))
 				.update();
 		}
 		catch (DuplicateKeyException e) {

@@ -27,6 +27,15 @@ public class Company {
 	@Column(nullable = false)
 	private boolean active;
 
+	/** PENDING until the platform admin approves a self-registered company (D-72). */
+	@Column(nullable = false)
+	private String approval;
+
+	private String website;
+
+	@Column(name = "created_by")
+	private UUID createdBy;
+
 	@Column(name = "created_at", nullable = false)
 	private Instant createdAt;
 
@@ -41,8 +50,44 @@ public class Company {
 		this.name = name;
 		this.slug = slugify(name);
 		this.active = true;
+		this.approval = "APPROVED";
 		this.createdAt = now;
 		this.updatedAt = now;
+	}
+
+	/** Registered by a recruiter: waits for the platform admin. */
+	static Company registered(String name, String website, UUID by, boolean approved, Instant now) {
+		Company c = new Company(name, now);
+		c.website = website;
+		c.createdBy = by;
+		c.approval = approved ? "APPROVED" : "PENDING";
+		return c;
+	}
+
+	void decide(boolean approve, Instant now) {
+		this.approval = approve ? "APPROVED" : "REJECTED";
+		this.updatedAt = now;
+	}
+
+	void setWebsite(String website, Instant now) {
+		this.website = website;
+		this.updatedAt = now;
+	}
+
+	public boolean isApproved() {
+		return "APPROVED".equals(approval);
+	}
+
+	public String getApproval() {
+		return approval;
+	}
+
+	public String getWebsite() {
+		return website;
+	}
+
+	public UUID getCreatedBy() {
+		return createdBy;
 	}
 
 	void rename(String newName, Instant now) {
@@ -64,7 +109,8 @@ public class Company {
 	}
 
 	Map<String, Object> auditView() {
-		return Map.of("name", name, "slug", slug, "active", active);
+		return Map.of("name", name, "slug", slug, "active", active, "approval", approval,
+				"website", website == null ? "" : website);
 	}
 
 	public UUID getId() {

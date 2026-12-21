@@ -21,15 +21,18 @@ public class MeAssembler {
 	}
 
 	public MeResponse of(User u) {
+		boolean hasPassword = u.getPasswordHash() != null;
+		boolean google = u.getGoogleSub() != null;
 		if (u.getRole() == Role.SEEKER) {
 			String name = seekers.fullName(u.getId()).orElse(null);
-			return new MeResponse(u.getId(), u.getRole(), u.getPhone(), u.getEmail(), false, name, null, null,
-					name != null);
+			return new MeResponse(u.getId(), u.getRole(), u.getPhone(), u.getEmail(), false,
+					name != null ? name : u.getDisplayName(), null, null, name != null, null, hasPassword, google);
 		}
-		RecruiterView r = u.getRole() == Role.RECRUITER ? staff.recruiterView(u.getId()).orElse(null) : null;
-		return new MeResponse(u.getId(), u.getRole(), u.getPhone(), u.getEmail(), u.isMustChangePassword(),
-				r == null ? null : r.displayName(), r == null ? null : r.companyId(),
-				r == null ? null : r.companyName(), null);
+		MeResponse.Membership m = staff.membership(u.getId());
+		RecruiterView r = staff.recruiterView(u.getId()).orElse(null);
+		String name = r != null ? r.displayName() : u.getDisplayName();
+		return new MeResponse(u.getId(), u.getRole(), u.getPhone(), u.getEmail(), u.isMustChangePassword(), name,
+				m.companyId(), m.companyName(), null, m, hasPassword, google);
 	}
 
 	public SessionResponse session(AuthService.SignedIn s) {

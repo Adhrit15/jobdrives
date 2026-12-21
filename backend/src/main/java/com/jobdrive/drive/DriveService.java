@@ -63,8 +63,11 @@ public class DriveService {
 	private final ApplicationEventPublisher events;
 	private final Clock clock;
 
+	private final com.jobdrive.company.StaffAccess staffAccess;
+
 	DriveService(DriveStore store, JdbcClient jdbc, ReferenceData refs, Taxonomy taxonomy, AuditService audit,
-			ApplicationEventPublisher events, Clock clock) {
+			ApplicationEventPublisher events, Clock clock, com.jobdrive.company.StaffAccess staffAccess) {
+		this.staffAccess = staffAccess;
 		this.store = store;
 		this.jdbc = jdbc;
 		this.refs = refs;
@@ -78,13 +81,9 @@ public class DriveService {
 		return new ApiException(HttpStatus.NOT_FOUND, "DRIVE_NOT_FOUND", "That drive doesn't exist.");
 	}
 
-	/** The recruiter's company; every recruiter has one. */
+	/** The company this recruiter may run drives for (D-72): an approved member of an approved company. */
 	public UUID companyOf(UUID recruiterId) {
-		return jdbc.sql("select company_id from recruiter_profiles where user_id = :id")
-			.param("id", recruiterId)
-			.query(UUID.class)
-			.optional()
-			.orElseThrow(() -> new ApiException(HttpStatus.FORBIDDEN, "NOT_A_RECRUITER", "Recruiters only."));
+		return staffAccess.activeCompanyOf(recruiterId);
 	}
 
 	/** Loads a drive the recruiter may manage, or 404 (another company's drive looks absent). */
@@ -258,7 +257,16 @@ public class DriveService {
 		return new DriveInput(tidy(in.title()), in.description().strip(), tidy(in.venueName()), in.venueAddress().strip(),
 				in.venueCity(), in.date(), in.startTime(), in.reportingTime(), end, in.enrollmentCap(),
 				in.approvalMode() == null ? DriveInput.ApprovalMode.AUTO : in.approvalMode(),
-				in.slotSize() == null ? DEFAULT_SLOT_SIZE : in.slotSize(), roles, faqs);
+				in.slotSize() == null ? DEFAULT_SLOT_SIZE : in.slotSize(), roles, faqs, text(in.whatToBring()),
+				text(in.selectionProcess()), text(in.contactNote()), blankToNull(in.mapUrl()));
+	}
+
+	private static String text(String s) {
+		return s == null ? "" : s.strip();
+	}
+
+	private static String blankToNull(String s) {
+		return s == null || s.isBlank() ? null : s.strip();
 	}
 
 	private static String tidy(String s) {
@@ -281,6 +289,9 @@ public class DriveService {
 		Instant ends = in.date().atTime(in.endTime()).atZone(zone).toInstant();
 		if (reporting.isAfter(starts)) {
 			errors.put("reportingTime", "Reporting time must be at or before the start time");
+		}
+		if (in.mapUrl() != null && !in.mapUrl().matches("(?i)^https?://\\S+$")) {
+			errors.put("mapUrl", "Paste a map link that starts with https://");
 		}
 		if (!ends.isAfter(starts)) {
 			errors.put("endTime", "The end time must be after the start time");

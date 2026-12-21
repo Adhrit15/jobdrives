@@ -32,10 +32,32 @@ class AdminController {
 
 	private final AdminService admin;
 	private final AuditService audit;
+	private final MembershipService members;
 
-	AdminController(AdminService admin, AuditService audit) {
+	AdminController(AdminService admin, AuditService audit, MembershipService members) {
 		this.admin = admin;
 		this.audit = audit;
+		this.members = members;
+	}
+
+	/** Approve or reject a company that registered itself (D-72). */
+	@PostMapping("/companies/{id}/approve")
+	List<CompanyView> approveCompany(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
+		members.decideCompany(Actors.from(jwt), id, true);
+		return admin.listCompanies();
+	}
+
+	@PostMapping("/companies/{id}/reject")
+	List<CompanyView> rejectCompany(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
+		members.decideCompany(Actors.from(jwt), id, false);
+		return admin.listCompanies();
+	}
+
+	/** Any recruiter's join request or membership, when their company has no admin to decide. */
+	@PostMapping("/recruiters/{id}/membership")
+	MembershipService.Member decideMember(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
+			@Valid @RequestBody MembershipController.DecisionBody body) {
+		return members.decide(UUID.fromString(jwt.getSubject()), id, body.decision());
 	}
 
 	record CompanyCreate(@NotBlank(message = "Enter the company name") @Size(max = 80) String name) {

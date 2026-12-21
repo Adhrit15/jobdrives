@@ -134,7 +134,7 @@ public class MessagingService {
 		// Every recruiter of the company is notified: they share the drive (D-54).
 		UUID company = store.find(e.driveId()).orElseThrow().companyId();
 		String title = "Question from a candidate";
-		for (UUID r : jdbc.sql("select user_id from recruiter_profiles where company_id = :c").param("c", company)
+		for (UUID r : jdbc.sql("select user_id from recruiter_profiles where company_id = :c and status = 'ACTIVE'").param("c", company)
 			.query(UUID.class)
 			.list()) {
 			notifications.notify(r, "THREAD_MESSAGE", title, preview(body), e.driveId(), enrollmentId);

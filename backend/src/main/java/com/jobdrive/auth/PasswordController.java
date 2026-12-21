@@ -24,7 +24,8 @@ class PasswordController {
 		this.me = me;
 	}
 
-	record PasswordChange(@NotBlank(message = "Enter your current password") @Size(max = 200) String currentPassword,
+	// No current password for accounts that have none yet (Google or code sign-in, D-71).
+	record PasswordChange(@Size(max = 200) String currentPassword,
 			@NotBlank(message = "Enter a new password") @Size(max = 200) String newPassword) {
 	}
 

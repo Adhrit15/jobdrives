@@ -25,22 +25,33 @@ class RoutingOtpDelivery implements OtpDelivery {
 	private final AuthProperties.Otp config;
 	private final JavaMailSender mail;
 	private final long ttlMinutes;
+	private final boolean prod;
 
 	RoutingOtpDelivery(AuthProperties props, JavaMailSender mail, Environment env) {
 		this.config = props.otp();
 		this.mail = mail;
 		this.ttlMinutes = props.otpTtl().toMinutes();
-		boolean prod = Arrays.asList(env.getActiveProfiles()).contains("prod");
-		if (prod && (config.smsSender() == SenderType.LOG || config.emailSender() == SenderType.LOG)) {
-			throw new IllegalStateException("OTP LOG sender is not allowed under the prod profile");
+		this.prod = Arrays.asList(env.getActiveProfiles()).contains("prod");
+		if (prod && config.emailSender() == SenderType.LOG) {
+			log.warn("No SMTP sender under the prod profile: email codes (verification, password reset) are off");
 		}
 		if (config.smsSender() == SenderType.SMTP) {
 			throw new IllegalStateException("SMS OTPs can't be sent over SMTP; set jobdrive.auth.otp.sms-sender=LOG");
 		}
 	}
 
+	/** Under the prod profile a LOG sender reaches nobody, so that channel is not offered (D-71). */
+	@Override
+	public boolean canDeliver(Channel channel) {
+		SenderType sender = channel == Channel.SMS ? config.smsSender() : config.emailSender();
+		return !(prod && sender == SenderType.LOG);
+	}
+
 	@Override
 	public void deliver(Destination destination, String code) {
+		if (!canDeliver(destination.channel())) {
+			throw new IllegalStateException("no sender for " + destination.channel());
+		}
 		SenderType sender = destination.channel() == Channel.SMS ? config.smsSender() : config.emailSender();
 		switch (sender) {
 			case LOG -> log.warn("DEV OTP for {}: {} (LOG sender, never use in production)", destination.masked(), code);
@@ -52,11 +63,13 @@ class RoutingOtpDelivery implements OtpDelivery {
 		var msg = new SimpleMailMessage();
 		msg.setFrom(config.emailFrom());
 		msg.setTo(destination.value());
-		msg.setSubject("Your Job Drives sign-in code: " + code);
+		msg.setSubject("Your JobDrives code: " + code);
 		msg.setText("""
-				Your sign-in code is %s
+				Your JobDrives code is %s
 
 				It expires in %d minutes. If you didn't ask for this code, you can ignore this email.
+
+				JobDrives, built by BhaskyITSolutions
 				""".formatted(code, ttlMinutes));
 		try {
 			mail.send(msg);

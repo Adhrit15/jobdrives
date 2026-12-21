@@ -21,6 +21,7 @@ import com.jobdrive.config.AuthProperties;
  * exists yet (D-16). There is no other way to create staff without an existing admin.
  */
 @Component
+@org.springframework.core.annotation.Order(0)
 class BootstrapAdmin implements ApplicationRunner {
 
 	private static final Logger log = LoggerFactory.getLogger(BootstrapAdmin.class);
@@ -54,7 +55,11 @@ class BootstrapAdmin implements ApplicationRunner {
 			throw new IllegalStateException("BOOTSTRAP_ADMIN_PASSWORD must be at least " + PasswordPolicy.MIN_LENGTH + " characters");
 		}
 		String email = config.email().strip().toLowerCase(Locale.ROOT);
-		User admin = users.save(User.staff(Role.ADMIN, email, passwords.encode(config.password()), clock.instant()));
+		User admin = User.staff(Role.ADMIN, email, passwords.encode(config.password()), clock.instant());
+		if (StringUtils.hasText(config.name())) {
+			admin.setDisplayName(config.name().strip(), clock.instant());
+		}
+		admin = users.save(admin);
 		audit.record(AuditService.Actor.SYSTEM, "ADMIN_BOOTSTRAPPED", "USER", admin.getId(), null,
 				Map.of("email", email));
 		log.info("Bootstrap admin created: {}", admin.getId());

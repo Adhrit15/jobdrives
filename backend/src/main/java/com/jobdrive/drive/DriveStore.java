@@ -82,10 +82,15 @@ public class DriveStore {
 		jdbc.sql("""
 				insert into drives (id, company_id, created_by, title, description, venue_name, venue_address, venue_city,
 				                    time_zone, starts_at, reporting_at, ends_at, slot_size, enrollment_cap, approval_mode, status,
-				                    created_at, updated_at)
+				                    created_at, updated_at, what_to_bring, selection_process, contact_note, map_url)
 				values (:id, :company, :by, :title, :description, :venueName, :venueAddress, :venueCity,
-				        :zone, :startsAt, :reportingAt, :endsAt, :slotSize, :cap, :mode, 'DRAFT', :now, :now)
+				        :zone, :startsAt, :reportingAt, :endsAt, :slotSize, :cap, :mode, 'DRAFT', :now, :now,
+				        :bring, :process, :contact, :map)
 				""")
+			.param("bring", in.whatToBring())
+			.param("process", in.selectionProcess())
+			.param("contact", in.contactNote())
+			.param("map", in.mapUrl())
 			.param("id", id)
 			.param("company", companyId)
 			.param("by", createdBy)
@@ -111,9 +116,14 @@ public class DriveStore {
 				update drives set title = :title, description = :description, venue_name = :venueName,
 				       venue_address = :venueAddress, venue_city = :venueCity, starts_at = :startsAt,
 				       reporting_at = :reportingAt, ends_at = :endsAt, slot_size = :slotSize, enrollment_cap = :cap,
-				       approval_mode = :mode, updated_at = :now
+				       approval_mode = :mode, updated_at = :now, what_to_bring = :bring,
+				       selection_process = :process, contact_note = :contact, map_url = :map
 				where id = :id
 				""")
+			.param("bring", in.whatToBring())
+			.param("process", in.selectionProcess())
+			.param("contact", in.contactNote())
+			.param("map", in.mapUrl())
 			.param("id", id)
 			.param("title", in.title())
 			.param("description", in.description())
@@ -309,7 +319,10 @@ public class DriveStore {
 						rs.getInt("slot_size"), cap, rs.getString("approval_mode"),
 						rs.getString("status"), rs.getString("close_reason"), active, Math.max(0, cap - active),
 						roles.getOrDefault(id, List.of()), faqs.getOrDefault(id, List.of()),
-						rs.getTimestamp("created_at").toInstant()));
+						rs.getTimestamp("created_at").toInstant(), rs.getString("what_to_bring"),
+						rs.getString("selection_process"), rs.getString("contact_note"), rs.getString("map_url"),
+						rs.getTimestamp("results_published_at") == null ? null
+								: rs.getTimestamp("results_published_at").toInstant()));
 				return null;
 			})
 			.list();

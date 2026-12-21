@@ -177,7 +177,7 @@ public class AdminService {
 			.orElseThrow(() -> notFound("Recruiter"));
 	}
 
-	private static String cleanName(String raw) {
+	static String cleanName(String raw) {
 		String name = raw == null ? "" : raw.strip().replaceAll("\\s+", " ");
 		if (name.isEmpty() || Company.slugify(name).isEmpty()) {
 			throw new ApiException(HttpStatus.BAD_REQUEST, "NAME_INVALID", "Enter a name with at least one letter or digit.");

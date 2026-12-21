@@ -42,6 +42,9 @@ public class UserService {
 					"This account signs in with a password. Use the recruiter and admin sign-in.");
 		}
 		ensureActive(user);
+		if (d.channel() == Channel.EMAIL) {
+			user.markEmailVerified(clock.instant());
+		}
 		user.recordLogin(clock.instant());
 		return user;
 	}

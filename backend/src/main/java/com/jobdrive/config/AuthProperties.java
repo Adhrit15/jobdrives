@@ -23,7 +23,7 @@ public record AuthProperties(
 		@NotNull Bootstrap bootstrapAdmin) {
 
 	public enum SenderType {
-		/** Prints the code to the backend log. Development only; refused under the prod profile. */
+		/** Prints the code to the backend log. Development only; under the prod profile codes are not offered. */
 		LOG,
 		/** Sends through SMTP (Mailpit locally). */
 		SMTP
@@ -37,11 +37,12 @@ public record AuthProperties(
 			@NotNull RateLimit otpPerIp,
 			@NotNull RateLimit verifyPerIp,
 			@NotNull RateLimit loginPerAccount,
-			@NotNull RateLimit loginPerIp) {
+			@NotNull RateLimit loginPerIp,
+			@NotNull RateLimit signupPerIp) {
 	}
 
 	/** First admin, created at startup only when no admin exists (D-16). Blank = skip. */
-	public record Bootstrap(String email, String password) {
+	public record Bootstrap(String email, String password, String name, String companyName, String companyWebsite) {
 	}
 
 }

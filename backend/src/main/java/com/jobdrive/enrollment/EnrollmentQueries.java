@@ -30,7 +30,20 @@ public class EnrollmentQueries implements SeekerDriveService.EnrollmentLookup {
 	public record Enrollee(UUID id, UUID driveId, UUID roleId, String roleName, String status, Instant enrolledAt,
 			Integer matchScore, Integer scoreOverride, String overrideReason, boolean shortlisted,
 			boolean reconfirmationRequested, boolean reconfirmed, Integer waitlistPosition, int unreadMessages,
-			Seeker seeker, InterviewSlot slot) {
+			Seeker seeker, InterviewSlot slot, Day day) {
+	}
+
+	/** Drive day and result (D-73). {@code outcome}: SELECTED, ON_HOLD or NOT_SELECTED; private notes. */
+	public record Day(int tokenNo, Instant checkedInAt, Integer rating, String panelNote, String outcome,
+			String outcomeNote) {
+
+		static Day read(java.sql.ResultSet rs) throws java.sql.SQLException {
+			java.sql.Timestamp in = rs.getTimestamp("checked_in_at");
+			return new Day(rs.getInt("token_no"), in == null ? null : in.toInstant(),
+					rs.getObject("rating", Integer.class), rs.getString("panel_note"), rs.getString("outcome"),
+					rs.getString("outcome_note"));
+		}
+
 	}
 
 	public record Seeker(String name, String degree, String branch, int batchYear, BigDecimal aggregatePct,
@@ -42,7 +55,8 @@ public class EnrollmentQueries implements SeekerDriveService.EnrollmentLookup {
 
 	/** The seeker's view of one of their enrollments, with the drive. */
 	public record Mine(UUID id, String status, String roleName, Instant enrolledAt, Integer waitlistPosition,
-			boolean reconfirmationDue, boolean reconfirmed, String withdrawReason, InterviewSlot slot, DriveView drive) {
+			boolean reconfirmationDue, boolean reconfirmed, String withdrawReason, InterviewSlot slot, DriveView drive,
+			int tokenNo, boolean checkedIn, String result, String resultNote) {
 	}
 
 	private final JdbcClient jdbc;
@@ -63,6 +77,7 @@ public class EnrollmentQueries implements SeekerDriveService.EnrollmentLookup {
 	private static final String SELECT = """
 			select e.id, e.drive_id, e.role_id, r.name as role_name, e.status, e.enrolled_at, e.match_score,
 			       e.score_override, e.override_reason, e.shortlisted, e.reconfirm_requested_at, e.reconfirmed_at,
+			       e.token_no, e.checked_in_at, e.rating, e.panel_note, e.outcome, e.outcome_note,
 			       e.seeker_id, p.full_name, p.degree_code, p.degree_other, p.branch_code, p.branch_other, p.batch_year,
 			       p.aggregate_pct, p.city_code, p.city_other, p.experience_months, p.experience_summary,
 			       (cv.id is not null) as has_cv, %s,
@@ -127,7 +142,7 @@ public class EnrollmentQueries implements SeekerDriveService.EnrollmentLookup {
 					rs.getObject("score_override", Integer.class), rs.getString("override_reason"),
 					rs.getBoolean("shortlisted"), rs.getTimestamp("reconfirm_requested_at") != null,
 					rs.getTimestamp("reconfirmed_at") != null, rs.getObject("waitlist_position", Integer.class),
-					rs.getInt("unread"), s, InterviewSlot.read(rs)), s == null ? null : seekerId);
+					rs.getInt("unread"), s, InterviewSlot.read(rs), Day.read(rs)), s == null ? null : seekerId);
 		}).list();
 		String[] ids = rows.stream().map(Raw::seekerId).filter(java.util.Objects::nonNull).map(UUID::toString)
 			.distinct().toArray(String[]::new);
@@ -152,7 +167,7 @@ public class EnrollmentQueries implements SeekerDriveService.EnrollmentLookup {
 					s.experienceMonths(), s.experienceSummary(), skills.getOrDefault(r.seekerId(), List.of()), s.hasCv());
 			return new Enrollee(e.id(), e.driveId(), e.roleId(), e.roleName(), e.status(), e.enrolledAt(), e.matchScore(),
 					e.scoreOverride(), e.overrideReason(), e.shortlisted(), e.reconfirmationRequested(), e.reconfirmed(),
-					e.waitlistPosition(), e.unreadMessages(), withSkills, e.slot());
+					e.waitlistPosition(), e.unreadMessages(), withSkills, e.slot(), e.day());
 		}).toList();
 	}
 
@@ -167,10 +182,14 @@ public class EnrollmentQueries implements SeekerDriveService.EnrollmentLookup {
 	@Transactional(readOnly = true)
 	public List<Mine> mine(UUID seekerId) {
 		record R(UUID id, UUID driveId, String status, String role, Instant at, Integer pos, boolean due,
-				boolean reconfirmed, String withdrawReason, InterviewSlot slot) {
+				boolean reconfirmed, String withdrawReason, InterviewSlot slot, int token, boolean checkedIn,
+				String result, String resultNote) {
 		}
 		List<R> rows = jdbc.sql("""
-				select e.id, e.drive_id, e.status, r.name, e.enrolled_at, e.withdraw_reason, %s,
+				select e.id, e.drive_id, e.status, r.name, e.enrolled_at, e.withdraw_reason, %s, e.token_no,
+				       e.checked_in_at is not null as checked_in,
+				       case when d.results_published_at is not null then e.outcome end as result,
+				       case when d.results_published_at is not null then e.outcome_note end as result_note,
 				       e.reconfirm_requested_at is not null and e.reconfirmed_at is null and e.status = 'CONFIRMED' as due,
 				       e.reconfirmed_at is not null as reconfirmed,
 				       case when e.status = 'WAITLISTED' then
@@ -184,13 +203,14 @@ public class EnrollmentQueries implements SeekerDriveService.EnrollmentLookup {
 			.query((rs, n) -> new R(rs.getObject("id", UUID.class), rs.getObject("drive_id", UUID.class),
 					rs.getString("status"), rs.getString("name"), rs.getTimestamp("enrolled_at").toInstant(),
 					(Integer) (Integer) rs.getObject("pos", Integer.class), rs.getBoolean("due"), rs.getBoolean("reconfirmed"),
-					rs.getString("withdraw_reason"), InterviewSlot.read(rs)))
+					rs.getString("withdraw_reason"), InterviewSlot.read(rs), rs.getInt("token_no"),
+					rs.getBoolean("checked_in"), rs.getString("result"), rs.getString("result_note")))
 			.list();
 		Map<UUID, DriveView> views = new HashMap<>();
 		drives.views(rows.stream().map(R::driveId).distinct().toList()).forEach(v -> views.put(v.id(), v));
 		return rows.stream()
 			.map(r -> new Mine(r.id(), r.status(), r.role(), r.at(), r.pos(), r.due(), r.reconfirmed(), r.withdrawReason(),
-					r.slot(), views.get(r.driveId())))
+					r.slot(), views.get(r.driveId()), r.token(), r.checkedIn(), r.result(), r.resultNote()))
 			.toList();
 	}
 
@@ -202,12 +222,15 @@ public class EnrollmentQueries implements SeekerDriveService.EnrollmentLookup {
 		}
 		Map<UUID, SeekerDriveService.MyEnrollment> out = new HashMap<>();
 		jdbc.sql("""
-				select distinct on (e.drive_id) e.id, e.drive_id, e.role_id, r.name, e.status, %s,
+				select distinct on (e.drive_id) e.id, e.drive_id, e.role_id, r.name, e.status, %s, e.token_no,
+				       e.checked_in_at is not null as checked_in,
+				       case when d.results_published_at is not null then e.outcome end as result,
+				       case when d.results_published_at is not null then e.outcome_note end as result_note,
 				       e.reconfirm_requested_at is not null and e.reconfirmed_at is null and e.status = 'CONFIRMED' as due,
 				       case when e.status = 'WAITLISTED' then
 				         (select cast(count(*) + 1 as int) from enrollments w where w.drive_id = e.drive_id and w.status = 'WAITLISTED'
 				            and w.enrolled_at < e.enrolled_at) end as pos
-				from enrollments e join drive_roles r on r.id = e.role_id
+				from enrollments e join drive_roles r on r.id = e.role_id join drives d on d.id = e.drive_id
 				left join interview_slots sl on sl.id = e.slot_id
 				where e.seeker_id = :s and e.drive_id = any(cast(:ids as uuid[]))
 				order by e.drive_id, (e.status in ('PENDING', 'CONFIRMED', 'WAITLISTED')) desc, e.enrolled_at desc
@@ -217,7 +240,8 @@ public class EnrollmentQueries implements SeekerDriveService.EnrollmentLookup {
 			.query((rs, n) -> out.put(rs.getObject("drive_id", UUID.class),
 					new SeekerDriveService.MyEnrollment(rs.getObject("id", UUID.class), rs.getObject("role_id", UUID.class),
 							rs.getString("name"), rs.getString("status"), (Integer) (Integer) rs.getObject("pos", Integer.class),
-							rs.getBoolean("due"), InterviewSlot.read(rs))))
+							rs.getBoolean("due"), InterviewSlot.read(rs), rs.getInt("token_no"), rs.getBoolean("checked_in"),
+							rs.getString("result"), rs.getString("result_note"))))
 			.list();
 		return out;
 	}

@@ -7,7 +7,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -20,7 +19,6 @@ import com.jobdrive.common.ApiException;
 import com.jobdrive.common.ratelimit.RateLimiter;
 import com.jobdrive.company.StaffAccess;
 import com.jobdrive.config.AuthProperties;
-import com.jobdrive.config.DemoProperties;
 import com.jobdrive.user.User;
 import com.jobdrive.user.UserService;
 
@@ -44,12 +42,10 @@ public class AuthService {
 	private final PasswordChangeService passwordChange;
 	/** Compared against when the email is unknown, so response time doesn't reveal which emails exist. */
 	private final String dummyHash;
-	private final boolean demo;
 
 	AuthService(OtpService otp, OtpDelivery delivery, UserService users, TokenService tokens,
 			PasswordEncoder passwords, RateLimiter limiter, AuthProperties props, StaffAccess staffAccess,
-			PasswordChangeService passwordChange, DemoProperties demo) {
-		this.demo = demo.enabled();
+			PasswordChangeService passwordChange) {
 		this.otp = otp;
 		this.delivery = delivery;
 		this.users = users;
@@ -62,9 +58,7 @@ public class AuthService {
 		this.dummyHash = passwords.encode(UUID.randomUUID().toString());
 	}
 
-	/** {@code demoCode} is only filled in demo mode (D-68), so testers can sign in without SMS or email. */
-	@JsonInclude(JsonInclude.Include.NON_NULL)
-	public record OtpRequested(UUID challengeId, String channel, long expiresInSeconds, String demoCode) {
+	public record OtpRequested(UUID challengeId, String channel, long expiresInSeconds) {
 	}
 
 	public record SignedIn(TokenPair tokens, User user) {
@@ -73,6 +67,11 @@ public class AuthService {
 	public OtpRequested requestOtp(String rawDestination, String clientIp) {
 		Destination d = Destination.parse(rawDestination).orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST,
 				"DESTINATION_INVALID", "Enter a valid 10-digit mobile number or an email address."));
+		if (!delivery.canDeliver(d.channel())) {
+			throw new ApiException(HttpStatus.BAD_REQUEST, "CODES_UNAVAILABLE", d.channel().name().equals("SMS")
+					? "Codes by SMS aren't available. Sign in with your email instead."
+					: "Codes by email aren't available yet. Sign in with your password or Google.");
+		}
 		limiter.check("otp-ip:" + clientIp, props.rateLimits().otpPerIp());
 		limiter.check("otp-dest:" + d.value(), props.rateLimits().otpPerDestination());
 
@@ -80,12 +79,11 @@ public class AuthService {
 		if (existing.isPresent() && (existing.get().getRole().isStaff() || !existing.get().isActive())) {
 			// Same response as a real send, so the endpoint can't be used to find staff accounts.
 			log.info("OTP not sent to {}: staff or inactive account", d.masked());
-			return new OtpRequested(UUID.randomUUID(), d.channel().name(), props.otpTtl().toSeconds(), null);
+			return new OtpRequested(UUID.randomUUID(), d.channel().name(), props.otpTtl().toSeconds());
 		}
 		OtpService.Issued issued = otp.issue(d);
 		delivery.deliver(d, issued.code());
-		return new OtpRequested(issued.challenge().getId(), d.channel().name(), props.otpTtl().toSeconds(),
-				demo ? issued.code() : null);
+		return new OtpRequested(issued.challenge().getId(), d.channel().name(), props.otpTtl().toSeconds());
 	}
 
 	public SignedIn verifyOtp(UUID challengeId, String code, String clientIp) {
@@ -96,17 +94,22 @@ public class AuthService {
 		return new SignedIn(tokens.issue(user), user);
 	}
 
-	public SignedIn staffLogin(String email, String password, String clientIp) {
+	/** Email + password sign-in for every role (D-71). */
+	public SignedIn login(String email, String password, String clientIp) {
 		String normalised = email == null ? "" : email.strip().toLowerCase(java.util.Locale.ROOT);
 		limiter.check("login-ip:" + clientIp, props.rateLimits().loginPerIp());
 		limiter.check("login-acct:" + normalised, props.rateLimits().loginPerAccount());
 
 		Optional<User> found = Destination.parse(normalised).flatMap(users::findByDestination);
-		String hash = found.map(User::getPasswordHash).orElse(dummyHash);
-		boolean matches = passwords.matches(password == null ? "" : password, hash);
-		User user = found.filter(u -> matches && u.getRole().isStaff())
+		String hash = found.map(User::getPasswordHash).orElse(null);
+		boolean matches = passwords.matches(password == null ? "" : password, hash == null ? dummyHash : hash);
+		User user = found.filter(u -> matches && hash != null)
 			.orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "LOGIN_FAILED", "Wrong email or password."));
 		UserService.ensureActive(user);
+		if (!user.isEmailVerified() && delivery.canDeliver(com.jobdrive.auth.otp.Channel.EMAIL)) {
+			throw new ApiException(HttpStatus.FORBIDDEN, "EMAIL_NOT_VERIFIED",
+					"Confirm your email first. We can send you a new code.").with("email", user.getEmail());
+		}
 		staffAccess.ensureCanSignIn(user);
 		users.recordLogin(user.getId());
 		log.info("{} {} signed in by password", user.getRole(), user.getId());

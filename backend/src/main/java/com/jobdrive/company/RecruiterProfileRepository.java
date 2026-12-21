@@ -10,7 +10,7 @@ interface RecruiterProfileRepository extends JpaRepository<RecruiterProfile, UUI
 
 	String VIEW = """
 			select new com.jobdrive.company.RecruiterView(u.id, u.email, r.displayName, c.id, c.name, c.active,
-			       u.status, u.mustChangePassword, u.lastLoginAt, r.createdAt)
+			       u.status, u.mustChangePassword, u.lastLoginAt, r.createdAt, r.status, r.companyAdmin)
 			from RecruiterProfile r join User u on u.id = r.userId join Company c on c.id = r.companyId
 			""";
 

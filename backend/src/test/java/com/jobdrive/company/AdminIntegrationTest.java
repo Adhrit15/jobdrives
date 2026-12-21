@@ -234,14 +234,15 @@ class AdminIntegrationTest extends IntegrationTest {
 		}
 
 		@Test
-		void seekersHaveNoPasswordToChange() throws Exception {
+		void seekersWithoutAPasswordCanSetOne() throws Exception {
 			String mobile = randomMobile();
 			String challenge = read(body(api.post("/api/v1/auth/otp/request", null, "{\"destination\":\"%s\"}".formatted(mobile))), "$.challengeId");
 			String seeker = read(body(api.post("/api/v1/auth/otp/verify", null,
 					"{\"challengeId\":\"%s\",\"code\":\"%s\"}".formatted(challenge, otpOutbox.lastCode("+91" + mobile)))), "$.accessToken");
-			api.post("/api/v1/me/password", seeker, "{\"currentPassword\":\"x\",\"newPassword\":\"%s\"}".formatted(NEW_PASSWORD))
-				.andExpect(status().isForbidden())
-				.andExpect(jsonPath("$.code").value("NO_PASSWORD"));
+			// D-71: accounts made with a code (or Google) may add a password; no current one is asked for.
+			api.post("/api/v1/me/password", seeker, "{\"currentPassword\":\"\",\"newPassword\":\"%s\"}".formatted(NEW_PASSWORD))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.user.hasPassword").value(true));
 		}
 
 	}

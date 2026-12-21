@@ -55,6 +55,11 @@ class S3CvStorage implements CvStorage, AutoCloseable {
 	}
 
 	@Override
+	public byte[] get(String key) {
+		return s3.getObjectAsBytes(b -> b.bucket(bucket).key(key)).asByteArray();
+	}
+
+	@Override
 	public void delete(String key) {
 		s3.deleteObject(b -> b.bucket(bucket).key(key));
 	}

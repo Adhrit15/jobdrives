@@ -62,7 +62,7 @@ class AuthController {
 
 	@PostMapping("/login")
 	SessionResponse staffLogin(@Valid @RequestBody StaffLogin body, HttpServletRequest req) {
-		return session(auth.staffLogin(body.email(), body.password(), req.getRemoteAddr()));
+		return session(auth.login(body.email(), body.password(), req.getRemoteAddr()));
 	}
 
 	@PostMapping("/refresh")

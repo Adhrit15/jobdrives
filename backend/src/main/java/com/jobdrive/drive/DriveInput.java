@@ -35,7 +35,12 @@ public record DriveInput(
 		ApprovalMode approvalMode,
 		@Min(value = 1, message = "Put at least 1 person in each slot") @Max(value = 100, message = "Put at most 100 people in each slot") Integer slotSize,
 		@NotEmpty(message = "Add at least one role") @Size(max = 10, message = "A drive can have at most 10 roles") List<@Valid RoleInput> roles,
-		@Size(max = 30, message = "A drive can have at most 30 FAQs") List<@Valid FaqInput> faqs) {
+		@Size(max = 30, message = "A drive can have at most 30 FAQs") List<@Valid FaqInput> faqs,
+		// What candidates want to know before the day (D-74). All optional.
+		@Size(max = 1000, message = "Keep this under 1000 characters") String whatToBring,
+		@Size(max = 1000, message = "Keep this under 1000 characters") String selectionProcess,
+		@Size(max = 300, message = "Keep this under 300 characters") String contactNote,
+		@Size(max = 500, message = "Keep the link under 500 characters") String mapUrl) {
 
 	public enum ApprovalMode {
 		AUTO, MANUAL

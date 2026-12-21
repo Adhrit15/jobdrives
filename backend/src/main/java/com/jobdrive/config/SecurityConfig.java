@@ -57,10 +57,14 @@ public class SecurityConfig {
 				.requestMatchers(HttpMethod.POST, "/api/v1/auth/**").permitAll()
 				// The WebSocket handshake carries no header; STOMP CONNECT is authenticated instead (LiveConfig).
 				.requestMatchers("/ws", "/ws/**").permitAll()
+				.requestMatchers(HttpMethod.GET, "/api/v1/public/**").permitAll()
+				// Google sends the Drive consent back here; the signed state names the company (D-76).
+				.requestMatchers(HttpMethod.GET, "/api/v1/integrations/google-drive/callback").permitAll()
 				.requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
-				.requestMatchers("/api/v1/recruiter/**").hasRole("RECRUITER")
+				// The platform admin may also run drives for their own company (D-72).
+				.requestMatchers("/api/v1/recruiter/**", "/api/v1/company/**").hasAnyRole("RECRUITER", "ADMIN")
 				.requestMatchers("/api/v1/seeker/**").hasRole("SEEKER")
-				// CVs kept in the database (demo, D-68): the link itself is signed and expires.
+				// CVs kept in the database (D-68): the link itself is signed and expires.
 				.requestMatchers(HttpMethod.GET, "/api/v1/files/cv").permitAll()
 				// The Flutter web app, when this server also hosts it (D-68). Everything else needs a token.
 				.requestMatchers(SecurityConfig::isWebAppFile).permitAll()

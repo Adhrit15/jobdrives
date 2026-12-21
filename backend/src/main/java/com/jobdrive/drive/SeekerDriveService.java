@@ -29,8 +29,10 @@ public class SeekerDriveService {
 	}
 
 	/** The seeker's own enrollment in a drive, if any. */
+	/** {@code result} and {@code resultNote} appear once the recruiter publishes results (D-73). */
 	public record MyEnrollment(UUID id, UUID roleId, String roleName, String status, Integer waitlistPosition,
-			boolean reconfirmationDue, InterviewSlot slot) {
+			boolean reconfirmationDue, InterviewSlot slot, int tokenNo, boolean checkedIn, String result,
+			String resultNote) {
 	}
 
 	/** Lets the enrollment module add the seeker's own enrollments without a cycle. */

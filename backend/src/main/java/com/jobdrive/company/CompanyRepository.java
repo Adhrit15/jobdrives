@@ -14,8 +14,8 @@ interface CompanyRepository extends JpaRepository<Company, UUID> {
 
 	/** Each company with how many recruiters it has, by name. */
 	@Query("""
-			select c, count(r) from Company c left join RecruiterProfile r on r.companyId = c.id
-			group by c order by lower(c.name)
+			select c, count(r) from Company c left join RecruiterProfile r on r.companyId = c.id and r.status = 'ACTIVE'
+			group by c order by case when c.approval = 'PENDING' then 0 else 1 end, lower(c.name)
 			""")
 	List<Object[]> findAllWithRecruiterCounts();
 
