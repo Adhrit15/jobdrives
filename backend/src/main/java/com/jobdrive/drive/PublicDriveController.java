@@ -1,6 +1,8 @@
 package com.jobdrive.drive;
 
 import java.time.format.DateTimeFormatter;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -10,6 +12,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.util.HtmlUtils;
 
@@ -35,6 +38,23 @@ class PublicDriveController {
 	PublicDriveController(DriveStore drives, PlatformProperties platform) {
 		this.drives = drives;
 		this.platform = platform;
+	}
+
+	/**
+	 * Open drives anyone can browse before signing in; enrolling needs an account. {@code q} matches the
+	 * drive's title, company or a role; {@code city} is a city code. Soonest first.
+	 */
+	@GetMapping("/api/v1/public/drives")
+	List<DriveView> open(@RequestParam(required = false) String q, @RequestParam(required = false) String city) {
+		String query = q == null ? "" : q.strip().toLowerCase(Locale.ROOT);
+		return drives.views(drives.openIds())
+			.stream()
+			.filter(d -> query.isEmpty() || d.title().toLowerCase(Locale.ROOT).contains(query)
+					|| d.companyName().toLowerCase(Locale.ROOT).contains(query)
+					|| d.roles().stream().anyMatch(r -> r.name().toLowerCase(Locale.ROOT).contains(query)))
+			.filter(d -> city == null || city.isBlank() || d.venueCity().equals(city))
+			.sorted(Comparator.comparing(DriveView::startsAt))
+			.toList();
 	}
 
 	/** Published drives only; a draft looks like it doesn't exist. */

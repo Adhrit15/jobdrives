@@ -49,11 +49,18 @@ void main() {
       expect(authRedirect(const AuthRestoring(), '/splash'), isNull);
     });
 
-    test('signed-out users only see sign-in pages', () {
-      expect(authRedirect(const SignedOut(), '/admin'), '/sign-in');
+    test('signed-out visitors browse open drives and sign-in pages only', () {
+      expect(authRedirect(const SignedOut(), '/admin'), '/drives');
+      expect(authRedirect(const SignedOut(), '/drives'), isNull);
+      expect(authRedirect(const SignedOut(), '/drive/d1'), isNull);
       expect(authRedirect(const SignedOut(), '/sign-up'), isNull);
       expect(authRedirect(const SignedOut(), '/forgot-password'), isNull);
-      expect(authRedirect(const SignedOut(), '/staff-sign-in'), '/sign-in');
+      expect(authRedirect(const SignedOut(), '/staff-sign-in'), '/drives');
+    });
+
+    test('signed-in people browse drives in their own area', () {
+      expect(authRedirect(seeker, '/drives'), '/seeker');
+      expect(authRedirect(admin, '/drives'), '/admin');
     });
 
     test('each role is kept in its own area', () {

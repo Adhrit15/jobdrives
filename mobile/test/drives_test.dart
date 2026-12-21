@@ -34,7 +34,7 @@ void main() {
 
     testWidgets('enrolls in an eligible role after confirming', (tester) async {
       await openDrive(tester);
-      await tapVisible(tester, find.text('Enroll as Java Developer'));
+      await tapVisible(tester, find.text('Enroll as Java Developer').last);
       expect(find.text('Enroll as Java Developer?'), findsOneWidget);
       await tester.tap(find.widgetWithText(FilledButton, 'Enroll'));
       await tester.pumpAndSettle();

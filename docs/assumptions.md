@@ -186,3 +186,6 @@ Each entry has an ID (D-nn) so code comments and later docs can point to it. Cha
   - Demo mode, demo accounts and the local demo seed are removed. Production uses a new, empty Neon database, so no demo data is carried over and the audit log is left untouched.
   - Limits and the cheap upgrade path are in [hosting.md](hosting.md).
   - Privacy notice and terms are plain-language pages in the app (Privacy notice, Terms). They are not legal advice and should be reviewed before large-scale use.
+- **D-81** Visitors browse before signing in (user's request). The front page for anyone not signed in is the list of open drives (`/drives`), with search; a drive opens with its full details. Only enrolling needs an account.
+  - Every drive page keeps an Enroll button on screen. A visitor who taps it creates an account (or signs in), fills in the profile if new, and comes back to the same drive to upload a CV and pick a role.
+  - Staff who open a shared drive see a note that candidates enroll there, and can sign out to try it as a candidate.

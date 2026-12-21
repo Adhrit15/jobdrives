@@ -60,6 +60,49 @@ void main() {
     });
   });
 
+  group('browsing without an account', () {
+    testWidgets('visitors see open drives, and Enroll asks them to create an account', (tester) async {
+      final drive = sampleDrive(id: 'd1');
+      await pumpApp(
+        tester,
+        api: api,
+        store: store,
+        startAtSignIn: false,
+        publicDrives: [drive],
+        overrides: [publicDriveProvider.overrideWith((ref, id) async => drive)],
+        size: const Size(1024, 900),
+      );
+
+      expect(find.text('1 open drive.'), findsOneWidget);
+      await tester.tap(find.text('View and enroll'));
+      await tester.pumpAndSettle();
+
+      expect(find.text(drive.title), findsOneWidget);
+      await tester.tap(find.text('Enroll in this drive'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Find a job'), findsOneWidget);
+      expect(returnToDrive, 'd1');
+      returnToDrive = null;
+    });
+
+    testWidgets('staff opening a shared drive are told candidates enroll there', (tester) async {
+      store.token = 'saved';
+      api.refreshable['saved'] = sessionFor(Role.recruiter, email: 'r@x.test', refresh: 'rotated');
+      tester.binding.platformDispatcher.defaultRouteNameTestValue = '/drive/d1';
+      addTearDown(tester.binding.platformDispatcher.clearDefaultRouteNameTestValue);
+      await pumpApp(
+        tester,
+        api: api,
+        store: store,
+        overrides: [publicDriveProvider.overrideWith((ref, id) async => sampleDrive(id: id))],
+        size: const Size(1024, 900),
+      );
+
+      expect(find.textContaining('Candidates see an Enroll button here'), findsOneWidget);
+    });
+  });
+
   group('shared links', () {
     testWidgets('a drive link opened at start-up shows that drive, even before sign-in', (tester) async {
       tester.binding.platformDispatcher.defaultRouteNameTestValue = '/drive/d1';
@@ -73,7 +116,7 @@ void main() {
       );
 
       expect(find.text(sampleDrive().title), findsOneWidget);
-      expect(find.text('Create account to enroll'), findsOneWidget);
+      expect(find.text('Enroll in this drive'), findsOneWidget);
     });
   });
 

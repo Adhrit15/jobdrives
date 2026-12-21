@@ -306,6 +306,14 @@ final driveResultsProvider = FutureProvider.autoDispose.family<DriveResults, Str
   (ref, id) => ref.watch(recruiterApiProvider).results(id),
 );
 
+/// Open drives anyone can browse; [query] searches titles, companies and roles.
+Future<List<Drive>> fetchPublicDrives(Dio dio, String query) async =>
+    _l(await dio.get('/api/v1/public/drives', queryParameters: {if (query.isNotEmpty) 'q': query}), Drive.fromJson);
+
+final publicDrivesProvider = FutureProvider.autoDispose.family<List<Drive>, String>(
+  (ref, query) => fetchPublicDrives(ref.watch(publicDioProvider), query),
+);
+
 final publicDriveProvider = FutureProvider.autoDispose.family<Drive, String>(
   (ref, id) => fetchPublicDrive(ref.watch(publicDioProvider), id),
 );

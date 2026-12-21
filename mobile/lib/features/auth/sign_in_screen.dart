@@ -167,6 +167,16 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                         style: text.bodyLarge?.copyWith(color: Brand.onDarkMuted, height: 1.4),
                       ),
                       const SizedBox(height: 14),
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Brand.lime,
+                          side: const BorderSide(color: Brand.lime),
+                        ),
+                        onPressed: () => context.go('/drives'),
+                        icon: const Icon(Icons.travel_explore),
+                        label: const Text('Browse open drives, no account needed'),
+                      ),
+                      const SizedBox(height: 10),
                       const BuiltByCredit(onDark: true),
                     ],
                   ),

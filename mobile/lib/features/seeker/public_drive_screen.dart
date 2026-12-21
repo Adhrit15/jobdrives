@@ -26,15 +26,28 @@ class PublicDriveScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final value = ref.watch(publicDriveProvider(driveId));
-    final signedIn = ref.watch(authControllerProvider) is SignedIn;
+    final auth = ref.watch(authControllerProvider);
+    final signedIn = auth is SignedIn;
+    final drive = value.value;
     return Scaffold(
       appBar: AppBar(
         title: const BrandMark(size: 18),
+        leading: IconButton(
+          tooltip: 'All open drives',
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => context.canPop() ? context.pop() : context.go('/drives'),
+        ),
         actions: [
           if (!signedIn) TextButton(onPressed: () => _go(context, '/sign-in', driveId), child: const Text('Sign in')),
         ],
       ),
-      bottomNavigationBar: const CreditFooter(),
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (drive != null) _EnrollBar(drive: drive, staff: auth is SignedIn && auth.user.isStaff),
+          const CreditFooter(),
+        ],
+      ),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -79,44 +92,34 @@ class _Body extends StatelessWidget {
         const SizedBox(height: 12),
         SlotsBar(drive: d),
         const SizedBox(height: 16),
-        if (!signedIn)
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text('Want a place?', style: text.titleMedium),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Create a free account, add your profile and CV, and see how well you match each role before you enroll.',
-                  ),
-                  const SizedBox(height: 12),
-                  FilledButton(
-                    onPressed: () => _go(context, '/sign-up', d.id),
-                    child: const Text('Create account to enroll'),
-                  ),
-                  TextButton(
-                    onPressed: () => _go(context, '/sign-in', d.id),
-                    child: const Text('I already have an account'),
-                  ),
-                ],
-              ),
-            ),
-          ),
         DriveInfoSections(drive: d),
         const SectionTitle('About the drive'),
         Text(d.description, style: text.bodyLarge),
         const SectionTitle('Roles'),
         for (final r in d.roles)
           Card(
-            child: ListTile(
-              title: Text(r.name),
-              subtitle: Text(
-                [
-                  '${r.openings} opening${r.openings == 1 ? '' : 's'}',
-                  if (r.requiredSkills.isNotEmpty) r.requiredSkills.map((s) => s.name).join(', '),
-                ].join(' · '),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(r.name, style: text.titleMedium),
+                  const SizedBox(height: 2),
+                  Text(
+                    [
+                      '${r.openings} opening${r.openings == 1 ? '' : 's'}',
+                      if (r.requiredSkills.isNotEmpty) r.requiredSkills.map((s) => s.name).join(', '),
+                    ].join(' · '),
+                    style: text.bodyMedium,
+                  ),
+                  if (!signedIn && (d.isOpen || d.isFull)) ...[
+                    const SizedBox(height: 10),
+                    FilledButton(
+                      onPressed: () => _go(context, '/sign-up', d.id),
+                      child: Text(d.isFull ? 'Join waitlist as ${r.name}' : 'Enroll as ${r.name}'),
+                    ),
+                  ],
+                ],
               ),
             ),
           ),
@@ -132,6 +135,76 @@ class _Body extends StatelessWidget {
             ),
         ],
       ],
+    );
+  }
+}
+
+/// Always on screen: what a visitor does next. Enrolling needs an account, so a signed-out visitor
+/// creates one (or signs in) and comes straight back to this drive to finish.
+class _EnrollBar extends ConsumerWidget {
+  const _EnrollBar({required this.drive, required this.staff});
+
+  final Drive drive;
+  final bool staff;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    final open = drive.isOpen || drive.isFull;
+    final Widget child;
+    if (staff) {
+      child = Row(
+        children: [
+          const Icon(Icons.info_outline),
+          const SizedBox(width: 10),
+          const Expanded(child: Text('You\'re signed in as staff. Candidates see an Enroll button here.')),
+          TextButton(
+            onPressed: () async {
+              returnToDrive = drive.id;
+              await ref.read(authControllerProvider.notifier).signOut();
+            },
+            child: const Text('Sign out'),
+          ),
+        ],
+      );
+    } else if (!open) {
+      child = Text('Enrolment for this drive is closed.', textAlign: TextAlign.center, style: text.titleSmall);
+    } else {
+      child = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          FilledButton.icon(
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+            onPressed: () => _go(context, '/sign-up', drive.id),
+            icon: const Icon(Icons.how_to_reg),
+            label: Text(drive.isFull ? 'Join the waitlist' : 'Enroll in this drive'),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Free. Takes a minute: create an account, add your details and CV, pick your role.',
+            textAlign: TextAlign.center,
+            style: text.bodySmall,
+          ),
+          TextButton(
+            onPressed: () => _go(context, '/sign-in', drive.id),
+            child: const Text('I already have an account'),
+          ),
+        ],
+      );
+    }
+    return Material(
+      color: scheme.surfaceContainer,
+      child: SafeArea(
+        top: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 4), child: child),
+          ),
+        ),
+      ),
     );
   }
 }

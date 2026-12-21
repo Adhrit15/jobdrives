@@ -322,6 +322,7 @@ Enrollees now carry `day: {tokenNo, checkedInAt, rating, panelNote, outcome, out
 
 ## Public pages (D-78)
 
+- `GET /api/v1/public/drives?q=&city=` lists open drives for anyone, signed in or not (D-81). `q` matches the drive's title, company or a role; `city` is a city code. Soonest first.
 - `GET /api/v1/public/drives/{id}` returns a published drive (same shape as for recruiters, without private data). Drafts and unknown ids get `404`.
 - `GET /d/{id}` returns the share page: HTML with Open Graph tags for link previews. It forwards the browser to `/#/drive/{id}`.
 

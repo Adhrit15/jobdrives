@@ -11,6 +11,7 @@ import '../../features/company/company_screen.dart';
 import '../../features/company/company_setup_screen.dart';
 import '../../features/legal/legal_screens.dart';
 import '../../features/recruiter/cv_bank_screen.dart';
+import '../../features/seeker/explore_screen.dart';
 import '../../features/seeker/public_drive_screen.dart';
 import '../../features/cv/cv_card.dart';
 import '../../features/drives/thread_screen.dart';
@@ -29,7 +30,8 @@ import '../auth/session.dart';
 const _signedOutPaths = {'/sign-in', '/sign-up', '/verify-email', '/forgot-password'};
 
 /// Readable by anyone, signed in or not.
-bool _openToAll(String location) => location == '/privacy' || location == '/terms' || location.startsWith('/drive/');
+bool _openToAll(String location) =>
+    location == '/privacy' || location == '/terms' || location == '/drives' || location.startsWith('/drive/');
 
 /// A drive a signed-out visitor opened from a shared link; they land on it after signing in.
 String? returnToDrive;
@@ -43,7 +45,8 @@ String? authRedirect(AuthState auth, String location) {
     case AuthRestoring():
       return location == '/splash' ? null : '/splash';
     case SignedOut():
-      return _signedOutPaths.contains(location) || _openToAll(location) ? null : '/sign-in';
+      // Visitors start on the open drives; only enrolling (or running drives) needs an account.
+      return _signedOutPaths.contains(location) || _openToAll(location) ? null : '/drives';
     case SignedIn(:final user):
       // A temporary password must be replaced before anything else.
       if (user.mustChangePassword) return location == '/change-password' ? null : '/change-password';
@@ -51,8 +54,17 @@ String? authRedirect(AuthState auth, String location) {
       if (location == '/privacy' || location == '/terms') return null;
       // A shared drive link opens the drive in the seeker's own area.
       if (location.startsWith('/drive/')) {
-        return user.isStaff ? null : '${user.role.homePath}/drives/${location.substring('/drive/'.length)}';
+        if (user.isStaff) return null;
+        final id = location.substring('/drive/'.length);
+        // A new candidate fills in their profile first, then comes back to this drive.
+        if (!user.profileComplete) {
+          returnToDrive = id;
+          return '/onboarding';
+        }
+        return '${user.role.homePath}/drives/$id';
       }
+      // Signed-in people browse drives in their own area.
+      if (location == '/drives') return user.role.homePath;
       // Seekers set up their profile before anything else; eligibility needs it.
       if (!user.isStaff) {
         if (!user.profileComplete) return location == '/onboarding' ? null : '/onboarding';
@@ -120,6 +132,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: '/privacy', builder: (_, _) => const LegalScreen.privacy()),
       GoRoute(path: '/terms', builder: (_, _) => const LegalScreen.terms()),
+      GoRoute(path: '/drives', builder: (_, _) => const ExploreScreen()),
       GoRoute(
         path: '/drive/:id',
         builder: (_, s) => PublicDriveScreen(driveId: s.pathParameters['id']!),

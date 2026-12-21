@@ -6,9 +6,11 @@ import 'package:jobdrive/app.dart';
 import 'package:jobdrive/core/auth/auth_api.dart';
 import 'package:jobdrive/core/auth/session.dart';
 import 'package:jobdrive/core/auth/token_store.dart';
+import 'package:jobdrive/core/router/app_router.dart';
 import 'package:jobdrive/features/admin/admin_api.dart';
 import 'package:jobdrive/features/cv/cv_api.dart';
 import 'package:jobdrive/features/drives/drive_api.dart';
+import 'package:jobdrive/features/drives/drive_models.dart';
 import 'package:jobdrive/features/drives/live_roster.dart';
 import 'package:jobdrive/features/profile/profile_api.dart';
 import 'package:material_ui/material_ui.dart';
@@ -215,6 +217,8 @@ Future<void> pumpApp(
   LiveConnector? live,
   List<Override> overrides = const [],
   Size size = const Size(360, 640),
+  List<Drive> publicDrives = const [],
+  bool startAtSignIn = true,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
@@ -235,11 +239,24 @@ Future<void> pumpApp(
         recruiterApiProvider.overrideWithValue(recruiterApi ?? FakeRecruiterApi()),
         notificationApiProvider.overrideWithValue(notificationApi ?? FakeNotificationApi()),
         liveConnectorProvider.overrideWithValue(live ?? (_) => FakeLive()),
+        publicDrivesProvider.overrideWith((ref, query) async => publicDrives),
         ...overrides,
       ],
       child: const JobDriveApp(),
     ),
   );
+  await tester.pumpAndSettle();
+  // Visitors land on the open drives; most tests start from the sign-in page instead.
+  final router = ProviderScope.containerOf(tester.element(find.byType(JobDriveApp))).read(routerProvider);
+  if (startAtSignIn && router.state.matchedLocation == '/drives') {
+    router.go('/sign-in');
+    await tester.pumpAndSettle();
+  }
+}
+
+/// After signing out, people land on the open drives; this opens the sign-in page from there.
+Future<void> openSignIn(WidgetTester tester) async {
+  ProviderScope.containerOf(tester.element(find.byType(JobDriveApp))).read(routerProvider).go('/sign-in');
   await tester.pumpAndSettle();
 }
 

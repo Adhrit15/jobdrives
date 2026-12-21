@@ -141,7 +141,7 @@ class _BodyState extends ConsumerState<_Body> {
     final text = Theme.of(context).textTheme;
     final me = item.myEnrollment;
     final active = me != null && me.isActive;
-    return ListView(
+    final list = ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       children: [
         Text(d.title, style: text.headlineSmall),
@@ -173,7 +173,7 @@ class _BodyState extends ConsumerState<_Body> {
         DriveInfoSections(drive: d),
         const SectionTitle('About the drive'),
         Text(d.description, style: text.bodyLarge),
-        const SectionTitle('Roles'),
+        SectionTitle('Roles', key: _rolesKey),
         if (!hasCv)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
@@ -193,6 +193,47 @@ class _BodyState extends ConsumerState<_Body> {
             ),
         ],
       ],
+    );
+    final bar = active || !(d.isOpen || d.isFull) ? null : _enrollBar(context);
+    if (bar == null) return list;
+    return Column(
+      children: [
+        Expanded(child: list),
+        bar,
+      ],
+    );
+  }
+
+  final _rolesKey = GlobalKey();
+
+  /// Kept on screen until the candidate has a place: the next step, without scrolling for it.
+  Widget _enrollBar(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    final actions = [for (final r in d.roles) ?_actionFor(r, false)];
+    final Widget child;
+    if (actions.isEmpty) {
+      child = Text(
+        'You don\'t meet this drive\'s requirements. See each role below for why.',
+        textAlign: TextAlign.center,
+        style: text.bodyMedium,
+      );
+    } else if (actions.length == 1) {
+      child = SizedBox(height: 52, width: double.infinity, child: actions.single);
+    } else {
+      child = SizedBox(
+        height: 52,
+        child: FilledButton.icon(
+          onPressed: () =>
+              Scrollable.ensureVisible(_rolesKey.currentContext!, duration: const Duration(milliseconds: 300)),
+          icon: const Icon(Icons.how_to_reg),
+          label: Text(hasCv ? 'Choose a role to enroll' : 'Upload your CV, then choose a role'),
+        ),
+      );
+    }
+    return Material(
+      color: scheme.surfaceContainer,
+      child: Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 12), child: child),
     );
   }
 

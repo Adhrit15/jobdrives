@@ -134,6 +134,24 @@ class DriveDayIntegrationTest extends IntegrationTest {
 	}
 
 	@Test
+	void anyoneCanBrowseOpenDrivesWithoutSigningIn() throws Exception {
+		Drive d = open("title", "Java walk-in");
+		String draft = Api.read(Api.body(api.post("/api/v1/recruiter/drives", recruiter, json(Fixtures.drive()))), "$.id");
+
+		String all = Api.body(api.get("/api/v1/public/drives", null).andExpect(status().isOk()));
+		List<String> ids = Api.read(all, "$[*].id");
+		assertThat(ids).contains(d.id().toString()).doesNotContain(draft);
+
+		List<String> found = Api.read(Api.body(api.get("/api/v1/public/drives?q=JAVA", null)), "$[*].id");
+		assertThat(found).contains(d.id().toString());
+		List<String> none = Api.read(Api.body(api.get("/api/v1/public/drives?q=no-such-role", null)), "$[*].id");
+		assertThat(none).isEmpty();
+
+		// Enrolling still needs an account.
+		api.post("/api/v1/seeker/drives/" + d.id() + "/enroll", null, "{}").andExpect(status().isUnauthorized());
+	}
+
+	@Test
 	void theCvBankFindsApplicantsByWhatTheirCvSays() throws Exception {
 		Drive d = open();
 		enroll(d);
