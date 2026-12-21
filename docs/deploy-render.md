@@ -51,7 +51,7 @@ Both use one OAuth client from Google Cloud. Use the company's Google account.
 3. **APIs & Services → OAuth consent screen** (called *Google Auth Platform* in newer consoles):
    - **App name:** JobDrives. **Support email:** the company's.
    - **Audience:** External.
-   - **App domain / authorised domain:** `onrender.com` (and `mybitsolutions.com` if you use a custom domain). **Privacy policy link:** `https://jobdrives-sqj9.onrender.com/#/privacy`. **Terms:** `https://jobdrives-sqj9.onrender.com/#/terms`.
+   - **Authorised domain:** `jobdrives-sqj9.onrender.com` (Google refuses plain `onrender.com`, because Render shares it among many sites), plus `mybitsolutions.com` if you use a custom domain. **Privacy policy link:** `https://jobdrives-sqj9.onrender.com/#/privacy`. **Terms:** `https://jobdrives-sqj9.onrender.com/#/terms`.
    - **Data access / scopes:** add `openid`, `email`, `profile` and `.../auth/drive.file`.
    - **Publish** the app (status **In production**). While it is in *Testing*, only the test users you list can sign in.
    - `drive.file` only lets JobDrives see files it creates itself. Google may still ask to verify the app before showing it to everyone without a warning; sign-in itself needs no review.
