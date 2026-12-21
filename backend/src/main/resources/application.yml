@@ -70,7 +70,7 @@ jobdrive:
   google:
     client-id: ${GOOGLE_CLIENT_ID:}
     client-secret: ${GOOGLE_CLIENT_SECRET:}
-  # The site's public address, for share links, QR codes and emails, e.g. https://jobdrives.onrender.com.
+  # The site's public address, for share links, QR codes and emails, e.g. https://jobdrives-sqj9.onrender.com.
   # Blank: taken from each request.
   public-url: ${PUBLIC_URL:}
   # Encrypts stored Google Drive tokens (any long random string; Render generates it).

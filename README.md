@@ -4,7 +4,7 @@
 
 Companies post walk-in recruitment drives with a hard seat limit. Candidates see the drives they qualify for and how well they match. They book a seat and get an interview time slot and a token number, then see their result. Recruiters run the whole day from one screen: enrolment, slots, announcements, check-in, grading, shortlisting and results.
 
-- **Website:** https://jobdrives.onrender.com
+- **Website:** https://jobdrives-sqj9.onrender.com
 - **About the product, with a QR code:** https://adhrit15.github.io/jobdrives/
 - **How it works, in plain English (PDF):** [docs/JobDrives-explained.pdf](docs/JobDrives-explained.pdf)
 - **Android app (seekers, beta):** [JobDrives-arm64.apk](https://github.com/Adhrit15/jobdrives/releases/latest/download/JobDrives-arm64.apk)

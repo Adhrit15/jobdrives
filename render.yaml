@@ -24,7 +24,7 @@ services:
       # Encrypts the companies' Google Drive access (D-76).
       - key: CONNECTOR_KEY
         generateValue: true
-      # The site's own address, e.g. https://jobdrives.onrender.com or https://jobdrives.mybitsolutions.com.
+      # The site's own address, e.g. https://jobdrives-sqj9.onrender.com or https://jobdrives.mybitsolutions.com.
       # Used in share links, QR codes and the Google Drive sign-in return address.
       - key: PUBLIC_URL
         sync: false
@@ -55,6 +55,6 @@ services:
       - key: FORWARD_HEADERS_STRATEGY
         value: native
       - key: CORS_ALLOWED_ORIGIN_PATTERNS
-        value: https://jobdrives.onrender.com,https://*.mybitsolutions.com
+        value: https://jobdrives-sqj9.onrender.com,https://*.mybitsolutions.com
       - key: SPRING_DATASOURCE_HIKARI_MAXIMUMPOOLSIZE
         value: "5"

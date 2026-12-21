@@ -25,7 +25,7 @@ Treat this string like a password. Paste it only into Render, never into a chat,
 | Setting | What to type |
 |---|---|
 | `DATABASE_URL` | The Neon string from step 1 |
-| `PUBLIC_URL` | `https://jobdrives.onrender.com`. If Render gives the service a different address, use that one and fix this setting once it's live |
+| `PUBLIC_URL` | `https://jobdrives-sqj9.onrender.com` (the address Render gave the service) |
 | `BOOTSTRAP_ADMIN_EMAIL` | The email Adhrit will sign in with |
 | `BOOTSTRAP_ADMIN_PASSWORD` | A strong password of at least 10 characters. Keep it in a password manager |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Leave empty for now (step 4) |
@@ -51,14 +51,14 @@ Both use one OAuth client from Google Cloud. Use the company's Google account.
 3. **APIs & Services → OAuth consent screen** (called *Google Auth Platform* in newer consoles):
    - **App name:** JobDrives. **Support email:** the company's.
    - **Audience:** External.
-   - **App domain / authorised domain:** `onrender.com` (and `mybitsolutions.com` if you use a custom domain). **Privacy policy link:** `https://jobdrives.onrender.com/#/privacy`. **Terms:** `https://jobdrives.onrender.com/#/terms`.
+   - **App domain / authorised domain:** `onrender.com` (and `mybitsolutions.com` if you use a custom domain). **Privacy policy link:** `https://jobdrives-sqj9.onrender.com/#/privacy`. **Terms:** `https://jobdrives-sqj9.onrender.com/#/terms`.
    - **Data access / scopes:** add `openid`, `email`, `profile` and `.../auth/drive.file`.
    - **Publish** the app (status **In production**). While it is in *Testing*, only the test users you list can sign in.
    - `drive.file` only lets JobDrives see files it creates itself. Google may still ask to verify the app before showing it to everyone without a warning; sign-in itself needs no review.
 4. **APIs & Services → Credentials → Create credentials → OAuth client ID**:
    - **Type:** Web application. **Name:** JobDrives web.
-   - **Authorised JavaScript origins:** `https://jobdrives.onrender.com`
-   - **Authorised redirect URIs:** `https://jobdrives.onrender.com/api/v1/integrations/google-drive/callback`
+   - **Authorised JavaScript origins:** `https://jobdrives-sqj9.onrender.com`
+   - **Authorised redirect URIs:** `https://jobdrives-sqj9.onrender.com/api/v1/integrations/google-drive/callback`
    - Click **Create** and copy the **Client ID** and **Client secret**.
 5. In Render → **jobdrives** → **Environment**, set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, then click **Save, rebuild and deploy**.
 
@@ -101,6 +101,6 @@ Every `git push` to `main` makes Render rebuild and redeploy automatically. The 
 ## The Android app
 
 ```powershell
-cd mobile; flutter build apk --release --split-per-abi --dart-define=API_BASE_URL=https://jobdrives.onrender.com --dart-define=PUBLIC_URL=https://jobdrives.onrender.com
+cd mobile; flutter build apk --release --split-per-abi --dart-define=API_BASE_URL=https://jobdrives-sqj9.onrender.com --dart-define=PUBLIC_URL=https://jobdrives-sqj9.onrender.com
 ```
 It is signed with a debug key: fine for sharing directly, not for the Play Store. Google sign-in is web-only for now.

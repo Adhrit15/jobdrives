@@ -13,7 +13,7 @@ class AppConfig {
   static String get apiBaseUrl => _apiBaseUrl == 'same-origin' ? Uri.base.origin : _apiBaseUrl;
 
   /// Where share links and QR codes point: the site's own address on the web, or
-  /// PUBLIC_URL for app builds (e.g. https://jobdrives.onrender.com).
+  /// PUBLIC_URL for app builds (e.g. https://jobdrives-sqj9.onrender.com).
   static const _publicUrl = String.fromEnvironment('PUBLIC_URL');
 
   static String get publicUrl {
