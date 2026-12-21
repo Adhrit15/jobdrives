@@ -1,5 +1,5 @@
-# One container for the public demo (D-68): the Spring Boot API also serves the Flutter web app,
-# so there is a single address, no CORS, and it fits a free hosting plan. Official images only.
+# One container (D-68, D-80): the Spring Boot API also serves the Flutter web app, so there is a single
+# address, no CORS, and it fits a small hosting plan. Official images only.
 
 # 1. Flutter web app, built from the official Flutter repository at the version the project uses.
 FROM debian:bookworm-slim AS web
@@ -16,7 +16,7 @@ WORKDIR /src/mobile
 COPY mobile/pubspec.yaml mobile/pubspec.lock ./
 RUN flutter pub get
 COPY mobile/ ./
-RUN flutter build web --release --dart-define=API_BASE_URL=same-origin --dart-define=DEMO=true
+RUN flutter build web --release --dart-define=API_BASE_URL=same-origin
 
 # 2. The API.
 FROM eclipse-temurin:21-jdk AS api

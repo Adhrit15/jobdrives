@@ -148,3 +148,41 @@ Each entry has an ID (D-nn) so code comments and later docs can point to it. Cha
   - **Notifications.** Anyone whose time changes gets a `SLOT_CHANGED` notice; anyone given a slot for the first time by a re-plan gets `SLOT_ASSIGNED`. Enrolment, approval and promotion notices state the slot. A candidate whose slot number changed but whose time didn't is not notified.
   - **In-app alerts.** The seeker app checks the inbox every 45 seconds while open. When a new slot notice arrives, it shows a banner and refreshes the drive and Enrolled screens. Push (FCM) carries the same notice when configured.
   - **Existing drives.** Drives saved before this change get an end time 8 hours after their start, and their slots are planned at startup.
+
+## Production: public accounts, companies, drive day, sharing
+- **D-71** Accounts. Anyone can create an account with an email and password, or with Google. Phone OTP stays in the code but is not offered, because SMS costs money (D-17).
+  - **Google** sign-in uses Google Identity Services on the web. The server checks the ID token's signature against Google's public keys (Nimbus, already a dependency), its issuer and its audience (`GOOGLE_CLIENT_ID`). A Google account is linked to an existing account with the same email. If that account's email was never confirmed, its password is removed when Google links it, so nobody can register someone else's address first and keep access. A new Google user is asked once whether they want a job or are hiring (`409 ACCOUNT_TYPE_REQUIRED`). The Android app has no Google button for now.
+  - **Email codes** confirm a new address and reset a forgotten password, only when SMTP is configured. With `OTP_EMAIL_SENDER=LOG` under the `prod` profile, codes are treated as unavailable: sign-up signs people in straight away (`201`) and "Forgot password" says reset is not available yet. With SMTP, sign-up answers `202` with a code to confirm and login refuses an unconfirmed address (`EMAIL_NOT_VERIFIED`).
+  - **Passwords** need at least 10 characters for every role and are stored as Argon2 hashes. Accounts created with Google or a code may add a password later, with no current password asked.
+  - **Rate limits**: 10 sign-ups an hour per IP address, on top of the existing login and code limits.
+- **D-72** Companies and recruiters. A recruiter account must belong to a company before it can run drives.
+  - **Register a company**: it starts `PENDING`. The platform admin approves or declines it, and its founder becomes its company admin.
+  - **Join a company**: the request is `PENDING` until a company admin approves it. The platform admin can also decide, if a company has no admin.
+  - A company admin can approve or decline requests, remove a recruiter, and give or take admin rights. The last admin can't be removed.
+  - Recruiting needs an `ACTIVE` membership in an `APPROVED`, active company. Otherwise the API answers `403` with `NO_COMPANY`, `MEMBERSHIP_PENDING`, `COMPANY_PENDING`, `COMPANY_INACTIVE` or `NOT_A_MEMBER`, and the app shows the company set-up screen.
+  - Every step notifies the person concerned (`COMPANY_REQUEST`, `JOIN_REQUEST`, `MEMBERSHIP_APPROVED` / `_REJECTED`, `COMPANY_APPROVED` / `_REJECTED`) and is written to the audit log.
+  - Admin-created recruiters (D-16) still work, and they are active members straight away.
+- **D-73** Drive day.
+  - **Tokens.** Every enrolment gets the drive's next token number (#1, #2 …), allocated under the drive lock. The candidate shows the token at the desk.
+  - **Check-in.** The recruiter checks confirmed candidates in, by token or from their card, and can undo it.
+  - **Assessment.** Each candidate can get a rating from 1 to 5, a private panel note, an outcome (`SELECTED`, `ON_HOLD`, `NOT_SELECTED`) and an optional message to the candidate.
+  - **Results.** Candidates see their outcome only after the recruiter publishes results, which notifies everyone with an outcome (`RESULT_*`). After publishing, a changed outcome reaches that candidate straight away.
+  - **CSV export.** The export has every enrolment (UTF-8 with BOM for Excel). Cells that start with `= + - @` are prefixed so spreadsheets don't run them. Email and phone are included only for selected candidates. Every export is audited.
+- **D-74** Before the day, candidates see what to bring, how selection works, whom to ask on the day, and a map link (http or https only). They can also add the drive to Google Calendar with a plain link that needs no sign-in.
+- **D-75** CV bank. Recruiters search the CVs of everyone who applied to their company's drives with PostgreSQL full-text search (`simple` dictionary, `websearch_to_tsquery`, so quotes and `-word` work, with a GIN index), plus a skills, name and college match. Results show matching CV text with the words marked. "Only people we selected before" filters on past outcomes. Opening a CV uses the same signed link and audit as the roster. The candidate's consent text says the company may keep their CV.
+- **D-76** Google Drive copy of CVs.
+  - **Connecting.** A company admin connects the company's Google account through OAuth (`drive.file` scope only, so JobDrives sees only the files it creates). JobDrives makes a "JobDrives CVs - {Company}" folder, and from then on copies each applicant's CV there, named by candidate, role and drive. A service account isn't used, because it has no storage on a personal Drive.
+  - **Security.** The refresh token is stored encrypted (AES-GCM, key from `CONNECTOR_KEY`). The consent `state` is HMAC-signed and expires in 15 minutes.
+  - **Copying.** Copies go through a `cv_exports` outbox, which a scheduled job works through with backoff and up to 8 tries. A Drive problem never blocks an enrolment. If Google rejects the stored access, the connection is marked broken and the admin is asked to connect again. "Copy earlier CVs too" queues the CVs from before the connection.
+- **D-77** First start. `BOOTSTRAP_ADMIN_*` creates the platform admin (Adhrit) and `BOOTSTRAP_COMPANY_*` creates their company (BhaskyITSolutions), approved, with the admin as its company admin. This happens only if no admin exists yet. Other recruiters (e.g. Tanuja) sign up themselves, ask to join, and are approved in the app. The admin can open their company's drives from the admin console.
+- **D-78** Sharing.
+  - **Share link.** Every published drive has the link `{PUBLIC_URL}/d/{id}`. It is a small server-rendered page with Open Graph tags, so WhatsApp, LinkedIn and others show a preview, and it forwards to `/#/drive/{id}` in the app.
+  - **Public view.** `/api/v1/public/drives/{id}` returns published drives to anyone; drafts are `404`. A visitor who is not signed in can read the drive, and after signing in lands back on it.
+  - **Share kit.** The app makes a flyer image, a QR code of the share link (never the home page), a ready-to-paste message, and plain share links for WhatsApp, LinkedIn, X, Facebook, Telegram and email. No social SDKs are used.
+  - **Home page.** A "Share JobDrives" dialog shows a QR code of the home page.
+  - `qr_flutter` was added with the user's approval; PNGs are made on the device.
+- **D-79** Branding. "Built by BhaskyITSolutions", linking to https://mybitsolutions.com/, appears on the sign-in page, page footers, the flyer, the share page and the emails. The product name is JobDrives.
+- **D-80** Production hosting stays free for now (user's choice): one Render web service (free) and one Neon PostgreSQL (free), with CVs stored in the database (D-68).
+  - Demo mode, demo accounts and the local demo seed are removed. Production uses a new, empty Neon database, so no demo data is carried over and the audit log is left untouched.
+  - Limits and the cheap upgrade path are in [hosting.md](hosting.md).
+  - Privacy notice and terms are plain-language pages in the app (Privacy notice, Terms). They are not legal advice and should be reviewed before large-scale use.

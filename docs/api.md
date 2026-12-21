@@ -38,7 +38,32 @@ Each response carries an `X-Request-Id` header (echoed if the client sent a well
 
 ## Auth
 
-Seekers sign in with a one-time code. Recruiters and admins sign in with email and password; there is no sign-up for them.
+Everyone signs up and signs in with an email and password, or with Google (D-71). Phone and email one-time codes (`/auth/otp/*`) still work, but the app doesn't offer them.
+
+### `GET /public/config` (public)
+→ `{ "googleClientId": "…apps.googleusercontent.com" | null, "emailCodes": true, "googleDrive": true }`. The app shows the Google button only when `googleClientId` is set.
+
+### `POST /auth/signup` (public)
+```json
+{ "accountType": "SEEKER" | "RECRUITER", "name": "Tanuja", "email": "tanuja@company.com", "password": "at least 10 chars" }
+```
+- With email codes off, the answer is `201` session (below).
+- With email codes on, the answer is `202` `{ "verificationRequired": true, "challengeId": "uuid", "email": "…" }`, and the code is emailed.
+- An email that is already registered gets `409 EMAIL_TAKEN`. Limit: 10 per IP per hour.
+
+### `POST /auth/email/verify` · `POST /auth/email/resend` (public)
+- Verify: `{ "challengeId", "code" }` → `200` session.
+- Resend: `{ "email" }` → `202 { "challengeId" }`.
+
+### `POST /auth/password/forgot` · `POST /auth/password/reset` (public)
+- Forgot: `{ "email" }` → `202 { "challengeId" }`. The answer is the same whether or not the account exists. When email isn't set up, the answer is `CODES_UNAVAILABLE`.
+- Reset: `{ "challengeId", "code", "newPassword" }` → `200` session. All other sessions are signed out.
+
+### `POST /auth/google` (public)
+```json
+{ "idToken": "Google ID token", "accountType": "SEEKER" | "RECRUITER" }
+```
+→ `200` session. `accountType` is needed only the first time: without it, a new person gets `409 ACCOUNT_TYPE_REQUIRED` with `email` and `name`. A Google account with the same email as an existing account is linked to it.
 
 ### `POST /auth/otp/request` (public)
 ```json
@@ -56,11 +81,11 @@ Seekers sign in with a one-time code. Recruiters and admins sign in with email a
 ```
 → `200` session (below). The first successful sign-in creates the seeker account. Each challenge allows 5 attempts and expires after 5 minutes.
 
-### `POST /auth/login` (public, staff only)
+### `POST /auth/login` (public)
 ```json
-{ "email": "recruiter@company.com", "password": "…" }
+{ "email": "someone@company.com", "password": "…" }
 ```
-→ `200` session. Limits: 10 per account and 30 per IP per 15 min.
+→ `200` session, for any role. Returns `403 EMAIL_NOT_VERIFIED` when email codes are on and the address isn't confirmed yet. Limits: 10 per account and 30 per IP per 15 min.
 
 ### `POST /auth/refresh` (public)
 ```json
@@ -85,12 +110,13 @@ Seekers sign in with a one-time code. Recruiters and admins sign in with email a
 ```
 
 ### `GET /me` (any signed-in user)
-→ `200` the `user` object above. For staff it also has `mustChangePassword`; for recruiters `displayName`, `companyId`, `companyName`. For seekers `profileComplete` (false until onboarding is saved) and `displayName` (the profile name). Sessions carry the same object.
+→ `200` the `user` object above, with `displayName`, `hasPassword`, `googleLinked` and `mustChangePassword`. Seekers also have `profileComplete` (false until onboarding is saved). Recruiters and admins also have `companyId`, `companyName` and `membership`: `{status: NONE|PENDING|ACTIVE|REJECTED|REMOVED, companyId, companyName, companyApproval: PENDING|APPROVED|REJECTED, companyActive, companyAdmin, jobTitle}`. Sessions carry the same object.
 
-### `POST /me/password` (staff)
+### `POST /me/password` (any signed-in user)
 ```json
 { "currentPassword": "…", "newPassword": "…" }
 ```
+`currentPassword` is needed only if the account has a password. Accounts made with Google can add one.
 → `200` new session with `mustChangePassword: false`. Every other session of this user is signed out. Rate-limited like login.
 
 While a staff member still has an admin-issued temporary password, their access token carries `pwd_change: true`, and every other endpoint returns `403 PASSWORD_CHANGE_REQUIRED`.
@@ -233,7 +259,7 @@ Connect to `ws://<host>/ws` with the header `Authorization: Bearer <access token
 | `POST /notifications/read` | Marks all read (204) |
 | `PUT /devices` `{ "token": "<FCM token>", "platform": "ANDROID" }` · `DELETE /devices?token=` | Push registration |
 
-Kinds: `ENROLLMENT_CONFIRMED`, `ENROLLMENT_PENDING`, `ENROLLMENT_APPROVED`, `ENROLLMENT_REJECTED`, `WAITLISTED`, `WAITLIST_PROMOTED`, `DRIVE_FULL`, `RECONFIRM_REQUEST`, `PLACE_RELEASED`, `ANNOUNCEMENT`, `THREAD_MESSAGE`, `SLOT_ASSIGNED`, `SLOT_CHANGED`.
+Kinds: `RESULT_SELECTED`, `RESULT_ON_HOLD`, `RESULT_NOT_SELECTED`, `COMPANY_REQUEST`, `JOIN_REQUEST`, `MEMBERSHIP_APPROVED`, `MEMBERSHIP_REJECTED`, `COMPANY_APPROVED`, `COMPANY_REJECTED`, `ENROLLMENT_CONFIRMED`, `ENROLLMENT_PENDING`, `ENROLLMENT_APPROVED`, `ENROLLMENT_REJECTED`, `WAITLISTED`, `WAITLIST_PROMOTED`, `DRIVE_FULL`, `RECONFIRM_REQUEST`, `PLACE_RELEASED`, `ANNOUNCEMENT`, `THREAD_MESSAGE`, `SLOT_ASSIGNED`, `SLOT_CHANGED`.
 
 ## Admin
 
@@ -248,15 +274,63 @@ All under `/api/v1/admin`, ADMIN only. Every change is written to the audit log 
 | `POST /recruiters` | `{companyId, displayName, email}` | `201 {recruiter, temporaryPassword}`. The password is shown **once** and never stored in plain text or audited |
 | `PATCH /recruiters/{id}` | `{status: "ACTIVE" \| "DISABLED"}` | recruiter. Disabling signs them out everywhere |
 | `POST /recruiters/{id}/reset-password` | | `{recruiter, temporaryPassword}`. The old password stops working and they are signed out |
+| `POST /companies/{id}/approve` · `/reject` | | The company list. Self-registered companies start `PENDING` (D-72); list entries also carry `approval` and `website` |
+| `POST /recruiters/{id}/membership` | `{decision: APPROVE\|REJECT\|REMOVE\|MAKE_ADMIN\|REVOKE_ADMIN}` | The recruiter. For companies that have no admin |
 | `GET /audit?entityType=&entityId=&actorId=&before=&limit=` | | `{items: [...], nextBefore}`, newest first. Pass `nextBefore` as `before` for the next page; `limit` is 1–200 (default 50) |
 
 Audit entry: `{id, at, actorId, actorRole, action, entityType, entityId, before, after, requestId}`. Actions so far: `ADMIN_BOOTSTRAPPED`, `COMPANY_CREATED`, `COMPANY_UPDATED`, `RECRUITER_CREATED`, `RECRUITER_DISABLED`, `RECRUITER_ENABLED`, `RECRUITER_PASSWORD_RESET`, `PASSWORD_CHANGED`, `SEEKER_ACCOUNT_DELETED`. The table is append-only: a database trigger rejects `UPDATE` and `DELETE`.
+
+## Companies and team (D-72)
+
+All under `/api/v1/company`, for RECRUITER and ADMIN.
+
+| Method & path | Body | Result |
+|---|---|---|
+| `GET /directory?q=` | | Approved, active companies to ask to join: `[{id, name, website}]` |
+| `POST /register` | `{name, website, jobTitle?}` | `membership`. The company is `PENDING` until the platform admin approves; the caller is its company admin |
+| `POST /join` | `{companyId, jobTitle?}` | `membership` with `status: PENDING`. Company admins are notified |
+| `DELETE /request` | | Withdraws an unanswered request |
+| `GET /team` | | Company admins only: `{companyName, website, members: [{userId, name, email, jobTitle, status, companyAdmin, requestedAt, lastLoginAt}]}` |
+| `PATCH /` | `{website}` | The team |
+| `POST /team/{userId}` | `{decision: APPROVE\|REJECT\|REMOVE\|MAKE_ADMIN\|REVOKE_ADMIN}` | The member. The last admin can't be removed or demoted |
+
+### Google Drive copy (D-76)
+
+| Method & path | Result |
+|---|---|
+| `GET /company/google-drive` | `{available, connected, account, folderUrl, connectedAt, copied, waiting, failed, lastError}` |
+| `POST /company/google-drive/connect` | `{url}`: Google's consent page. Company admins only |
+| `GET /integrations/google-drive/callback` (public) | Google returns here; redirects to `/#/recruiter/company?drive=connected\|cancelled\|expired\|denied\|failed` |
+| `POST /company/google-drive/disconnect` · `/copy-earlier` | The status. Copy-earlier queues every CV from before the connection |
+
+## Drive day and results (recruiter, D-73)
+
+| Method & path | Body | Result |
+|---|---|---|
+| `PUT /recruiter/enrollments/{id}/check-in` | `{arrived: true\|false}` | The enrollee. Confirmed candidates only |
+| `GET /recruiter/drives/{id}/tokens/{n}` | | The enrollee with token `n`, or `404 TOKEN_NOT_FOUND` |
+| `PATCH /recruiter/enrollments/{id}/assessment` | `{rating 1-5?, panelNote?, outcome: SELECTED\|ON_HOLD\|NOT_SELECTED?, outcomeNote?, clearRating?, clearOutcome?}` | The enrollee. After results are published, a changed outcome notifies the candidate |
+| `GET /recruiter/drives/{id}/results` | | `{publishedAt, pendingDecisions, roles: [{roleName, openings, confirmed, checkedIn, selected, onHold, notSelected}], selected: [{tokenNo, name, roleName, rating, note}]}` |
+| `POST /recruiter/drives/{id}/results/publish` | | The results; everyone with an outcome is notified |
+| `GET /recruiter/drives/{id}/export.csv` | | Every enrolment as CSV (Excel-ready). Contact details only for selected candidates |
+
+Enrollees now carry `day: {tokenNo, checkedInAt, rating, panelNote, outcome, outcomeNote}`. A seeker's enrolment carries `tokenNo`, `checkedIn`, and `result` and `resultNote` once results are published. Drives have `whatToBring`, `selectionProcess`, `contactNote`, `mapUrl` (all optional) and `resultsPublishedAt`.
+
+## CV bank (recruiter, D-75)
+
+`GET /recruiter/cv-bank?q=java "spring boot" -intern&selectedOnly=false&limit=50` → `{query, total, candidates: [{seekerId, enrollmentId, name, degree, branch, batchYear, aggregatePct, city, experienceMonths, skills, snippet, driveId, driveTitle, driveStartsAt, lastStatus, lastOutcome, drivesApplied}]}`. In `snippet`, matched words are wrapped in `« »`. Open a CV with the existing `GET /recruiter/enrollments/{enrollmentId}/cv-url`.
+
+## Public pages (D-78)
+
+- `GET /api/v1/public/drives/{id}` returns a published drive (same shape as for recruiters, without private data). Drafts and unknown ids get `404`.
+- `GET /d/{id}` returns the share page: HTML with Open Graph tags for link previews. It forwards the browser to `/#/drive/{id}`.
 
 ## Route guards
 
 | Prefix | Role |
 |---|---|
 | `/admin/**` | ADMIN |
-| `/recruiter/**` | RECRUITER |
+| `/recruiter/**`, `/company/**` | RECRUITER or ADMIN; recruiting also needs an active membership in an approved company |
+| `/public/**`, `/auth/**` | anyone |
 | `/seeker/**` | SEEKER |
 | anything else under `/api/v1` | any signed-in user, except `/auth/**` (public) |
