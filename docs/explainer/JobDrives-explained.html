@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>JobDrives, explained: what we built, how, and how to pitch it</title>
+<meta name="author" content="BhaskyITSolutions">
+<style>
+  @page { size: A4; margin: 16mm 16mm 18mm; }
+  :root { --ink:#121417; --muted:#5c6068; --line:#e2e0d8; --lime:#c8f031; --limeDeep:#3f6a00; --soft:#eef8cf; --paper:#f5f4ef; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Segoe UI", Roboto, system-ui, sans-serif; color:var(--ink); font-size:10pt; line-height:1.45; }
+  h1 { font-size:30pt; line-height:1.05; letter-spacing:-1px; margin:0 0 10px; }
+  h2 { font-size:17pt; letter-spacing:-.4px; margin:0 0 6px; padding-top:2px; }
+  h3 { font-size:12pt; margin:16px 0 4px; }
+  p { margin:6px 0; }
+  ul, ol { margin:6px 0; padding-left:18px; }
+  li { margin:3px 0; }
+  .page { page-break-after:always; }
+  .page:last-child { page-break-after:auto; }
+  .kicker { color:var(--limeDeep); font-weight:800; font-size:9pt; letter-spacing:1.4px; text-transform:uppercase; margin-bottom:4px; }
+  .lead { font-size:12pt; color:#33363b; }
+  .muted { color:var(--muted); }
+  .box { border:1px solid var(--line); border-radius:10px; padding:10px 14px; margin:10px 0; background:#fff; break-inside:avoid; }
+  .tip { background:var(--soft); border-color:#d6eaa0; }
+  table { width:100%; border-collapse:collapse; margin:8px 0; font-size:9.8pt; break-inside:auto; }
+  th, td { text-align:left; vertical-align:top; padding:6px 8px; border-bottom:1px solid var(--line); }
+  th { background:var(--paper); font-weight:800; }
+  tr { break-inside:avoid; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .three { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; }
+  .shot { border:1px solid var(--line); border-radius:8px; overflow:hidden; break-inside:avoid; margin:0; }
+  .shot img { width:100%; display:block; }
+  .shot figcaption { font-size:8.6pt; padding:5px 8px; color:var(--muted); }
+  .cover { background:var(--ink); color:#fff; border-radius:16px; padding:26px 28px; margin-bottom:18px; }
+  .cover .brand { font-weight:900; font-size:20pt; letter-spacing:-.5px; }
+  .cover .brand b { color:var(--lime); }
+  .cover .lead { color:#c9ccd1; }
+  .cover .by { margin-top:20px; color:#b4b8bf; font-size:10pt; }
+  .cover .by b { color:var(--lime); }
+  .toc li { margin:2px 0; }
+  .diagram { display:grid; grid-template-columns: 1fr 26px 1.4fr 26px 1fr; align-items:center; gap:0; margin:12px 0; break-inside:avoid; }
+  .node { border:2px solid var(--ink); border-radius:10px; padding:8px 10px; text-align:center; font-size:9.4pt; background:#fff; }
+  .node b { display:block; font-size:10pt; }
+  .node.dark { background:var(--ink); color:#fff; }
+  .node.dark small { color:#c9ccd1; }
+  .arrow { text-align:center; font-weight:900; font-size:14pt; }
+  .side { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; margin-top:8px; break-inside:avoid; }
+  .pill { display:inline-block; background:var(--ink); color:var(--lime); border-radius:999px; padding:1px 9px; font-size:8.4pt; font-weight:800; }
+  .num { font-size:20pt; font-weight:900; letter-spacing:-.5px; }
+  .stat { border:1px solid var(--line); border-radius:10px; padding:8px 12px; break-inside:avoid; }
+  .footer-note { margin-top:18px; font-size:8.6pt; color:var(--muted); }
+  q { font-style:italic; }
+</style>
+</head>
+<body>
+
+<!-- 1. Cover -->
+<div class="page">
+  <div class="cover">
+    <div class="brand">job<b>drives</b></div>
+    <h1 style="margin-top:28px">JobDrives, explained</h1>
+    <p class="lead">What we built, the tools behind it, how it was made, and how to pitch it. Written for the owner, not for engineers.</p>
+    <div class="by">A product of <b>BhaskyITSolutions</b> · mybitsolutions.com · December 2026</div>
+  </div>
+
+  <h2>In one minute</h2>
+  <p class="lead"><b>JobDrives is a website that runs walk-in recruitment drives from start to finish.</b></p>
+  <p>Today, a company announces a walk-in drive on WhatsApp or LinkedIn. Hundreds of people turn up, often more than there are seats. Many don't meet the requirements, nobody knows what time they'll be seen, and results are scattered across phone calls. Recruiters juggle spreadsheets and paper tokens.</p>
+  <p>With JobDrives, the company posts the drive with a <b>fixed number of seats</b>. Candidates see <b>whether they qualify and how well they match</b> before travelling, book a seat, and get an <b>interview time slot and token number</b>. On the day, recruiters <b>check people in, rate them and record outcomes</b> on one screen, then <b>publish results</b> with a tap, and every candidate is notified.</p>
+
+  <div class="three" style="margin-top:14px">
+    <div class="stat"><div class="num">3</div>kinds of people use it: candidates, recruiters and the companies they work for</div>
+    <div class="stat"><div class="num">224</div>automatic tests check it works (154 for the server, 70 for the app)</div>
+    <div class="stat"><div class="num">₹0</div>monthly cost on today's free hosting; about $7 a month to remove the wake-up delay</div>
+  </div>
+
+  <h2 style="margin-top:18px">What's inside this document</h2>
+  <ol class="toc">
+    <li>Who uses JobDrives, and what each person can do</li>
+    <li>The life of a drive, step by step</li>
+    <li>A tour of the screens</li>
+    <li>How it's built: the parts, and every tool in plain words</li>
+    <li>Safety, privacy and trust</li>
+    <li>Where it runs, what it costs, and how it grows</li>
+    <li>How it was made</li>
+    <li>How to pitch it: the one-liner, the story, a demo script and tough questions</li>
+    <li>Running it day to day, and a glossary</li>
+  </ol>
+</div>
+
+<!-- 2. Who uses it -->
+<div class="page">
+  <div class="kicker">Part 1</div>
+  <h2>Who uses JobDrives</h2>
+  <p>Everyone uses the same website, on a phone or a laptop. What you see depends on who you are. There is also an Android app for candidates (in beta).</p>
+
+  <table>
+    <tr><th style="width:20%">Who</th><th style="width:24%">How they join</th><th>What they can do</th></tr>
+    <tr><td><b>Candidate</b><br><span class="muted">job seeker</span></td><td>Create account, choose <i>Find a job</i>. Email and password, or Google.</td>
+      <td>Fill a short profile (degree, branch, year, marks, city, experience) and upload a CV. Browse drives and see, role by role, whether they're eligible and their <b>profile match %</b>. Enrol, or join the waitlist if full. Get an <b>interview slot</b> and <b>token number</b>. Read announcements and message the recruiter. See what to bring, the selection process, map and calendar. See their <b>result</b>.</td></tr>
+    <tr><td><b>Recruiter</b></td><td>Create account, choose <i>Hire for my company</i>, then join an approved company (its admin approves) or register a new company.</td>
+      <td>Create drives with roles, eligibility rules, seat limit, interview hours and FAQs. Watch enrolments arrive live. Approve, shortlist, adjust scores, message. Manage time slots. Make announcements. On the day: <b>check-in desk</b>, <b>1-5 star rating</b>, <b>panel notes</b>, <b>outcome</b> (selected / on hold / not selected). Publish results, export to Excel, search the <b>CV bank</b>, and share drives with a <b>flyer, QR code and links</b>.</td></tr>
+    <tr><td><b>Company admin</b></td><td>Whoever registered the company, or a recruiter promoted to admin.</td>
+      <td>Approve or decline colleagues who ask to join. Remove people, promote admins. Connect the company's <b>Google Drive</b> so every applicant's CV is copied there automatically.</td></tr>
+    <tr><td><b>Platform admin</b><br><span class="muted">Adhrit</span></td><td>Created when the website first starts, from settings only the owner can see.</td>
+      <td>Approve or decline new companies. Pause a company or a recruiter. Read the audit log (who did what, when). Also runs BhaskyITSolutions' own drives.</td></tr>
+  </table>
+
+  <div class="box tip"><b>Why the approval chain matters.</b> Anyone can create an account, but nobody can post a drive in a company's name without that company's approval, and no company can post until the JobDrives team has approved it. That protects candidates from fake drives, the most common scam in walk-in hiring.</div>
+
+  <h3>Example: how Tanuja becomes a recruiter for BhaskyITSolutions</h3>
+  <ol>
+    <li>Tanuja opens JobDrives, chooses <i>Create account → Hire for my company</i> and signs up.</li>
+    <li>She picks <i>Join a company → BhaskyITSolutions → Ask to join</i>. Her screen says she is waiting for approval.</li>
+    <li>Adhrit, BhaskyITSolutions' admin, gets an alert. He opens <i>Company and team</i> and clicks <b>Approve</b>.</li>
+    <li>Tanuja's screen updates by itself, and she can create drives straight away.</li>
+  </ol>
+</div>
+
+<!-- 3. Life of a drive -->
+<div class="page">
+  <div class="kicker">Part 2</div>
+  <h2>The life of a drive</h2>
+
+  <h3>1. Post</h3>
+  <p>The recruiter fills in the drive: title, venue and city, date, reporting time, interview hours, total seats, and how many people per time slot. Then one or more roles, each with openings, eligibility (degrees, branches, passing years, minimum marks, minimum experience) and required and preferred skills. Optional: what to bring, the selection process, whom to ask on the day, a map link, and FAQs. Save as a draft, then <b>Publish</b>.</p>
+
+  <h3>2. Share</h3>
+  <p>Every published drive gets a <b>share kit</b>: a ready-made flyer image, a QR code, a short link and a ready-to-paste message, plus one-tap buttons for WhatsApp, LinkedIn, X, Facebook, Telegram and email. The QR code opens <b>that drive</b>, not the home page. When the link is pasted into WhatsApp or LinkedIn, it shows a preview card with the drive's title.</p>
+
+  <h3>3. Candidates enrol</h3>
+  <p>A candidate who scans the QR code sees the drive straight away, even before signing in. After signing up, they are taken back to the same drive. They see whether they qualify for each role (and if not, exactly why) and their profile match. Enrolling gives them a seat, the earliest free <b>interview slot</b> and a <b>token number</b>. Once every seat is taken, enrolment closes by itself and others can join the <b>waitlist</b>, which moves up automatically when someone drops out.</p>
+  <div class="box">The seat limit is strict: a test sends 150 people enrolling at the same instant into 100 seats, and exactly 100 get in. No overbooking, ever.</div>
+
+  <h3>4. Before the day</h3>
+  <p>The recruiter's list updates live (within a second) as people enrol. The recruiter can approve enrolments manually if they chose that option, shortlist, adjust a match score (with a reason), move someone to a different slot, change a slot's times, send an announcement to everyone, and answer questions in private chats. Every change of time sends the candidate an alert. A day before, candidates are asked to reconfirm; places not reconfirmed go to the waitlist.</p>
+
+  <h3>5. Drive day</h3>
+  <p>At the desk, the recruiter types a candidate's token number and clicks <b>Check in</b>. Panels rate each candidate from 1 to 5 stars, add private notes and record an outcome: <b>Selected</b>, <b>On hold</b> or <b>Not selected</b>, with an optional message to the candidate.</p>
+
+  <h3>6. Results</h3>
+  <p>The <b>Results</b> screen shows each role's numbers (confirmed, came, selected, on hold, not selected) and the list of selected people. <b>Publish results</b> notifies every candidate with an outcome; they see a result card in their account. <b>Export</b> downloads everything as a spreadsheet for HR. Only selected candidates' phone and email are included.</p>
+
+  <h3>7. Afterwards: the talent pool</h3>
+  <p>Every CV a candidate shares when applying stays searchable in the company's <b>CV bank</b> (for example, "java spring -intern" or "machine learning"), so the company can find people for future openings. If the company has connected Google Drive, a copy of each CV is also saved in a "JobDrives CVs" folder in the company's own Drive.</p>
+</div>
+
+<!-- 4. Screens -->
+<div class="page">
+  <div class="kicker">Part 3</div>
+  <h2>A tour of the screens</h2>
+  <p class="muted">Taken from the production version, running with test accounts.</p>
+  <div class="three">
+    <figure class="shot"><img src="../screenshots/production/1-sign-in.jpg" alt=""><figcaption>Sign-in: email and password, or Google. No demo accounts.</figcaption></figure>
+    <figure class="shot"><img src="../screenshots/production/2-recruiter-drive-day.jpg" alt=""><figcaption>A recruiter's drive: drive-day tools, token #1, checked in, selected, 4 stars.</figcaption></figure>
+    <figure class="shot"><img src="../screenshots/production/3-share-kit.jpg" alt=""><figcaption>Share kit: a flyer with a QR code that opens this drive.</figcaption></figure>
+    <figure class="shot"><img src="../screenshots/production/4-shared-drive-page.jpg" alt=""><figcaption>What someone sees after scanning the QR code, before signing in.</figcaption></figure>
+    <figure class="shot"><img src="../screenshots/production/5-candidate-result.jpg" alt=""><figcaption>The candidate's view: their result, place and token.</figcaption></figure>
+    <figure class="shot"><img src="../screenshots/production/6-admin-company-approval.jpg" alt=""><figcaption>Platform admin: a new company waiting for review.</figcaption></figure>
+  </div>
+</div>
+
+<!-- 5. How it's built -->
+<div class="page">
+  <div class="kicker">Part 4</div>
+  <h2>How it's built</h2>
+  <p>A useful picture: JobDrives is a <b>shop</b>. The <b>app</b> is the shop floor people walk around. The <b>server</b> is the staff behind the counter who check every request and follow the rules. The <b>database</b> is the stock room and ledger where everything is written down.</p>
+
+  <div class="diagram">
+    <div class="node"><b>The app</b>Phone or laptop browser; Android app<br><small>Flutter</small></div>
+    <div class="arrow">⇄</div>
+    <div class="node dark"><b>The server, on Render</b><small>Spring Boot (Java): the rules, security, notifications, live updates. It also sends the website itself.</small></div>
+    <div class="arrow">⇄</div>
+    <div class="node"><b>The database, on Neon</b>Accounts, drives, enrolments, CVs, audit log<br><small>PostgreSQL</small></div>
+  </div>
+  <div class="side">
+    <div class="node"><b>Google</b>"Continue with Google" sign-in; copying CVs into a company's Drive</div>
+    <div class="node"><b>Email service</b>6-digit codes to confirm an email and reset a password (e.g. Brevo)</div>
+    <div class="node"><b>GitHub</b>Stores the code and its history; every update automatically redeploys the site</div>
+  </div>
+
+  <h3>Every tool, in plain words</h3>
+  <table>
+    <tr><th style="width:22%">Tool</th><th style="width:30%">What it is</th><th>What it does in JobDrives</th></tr>
+    <tr><td><b>Flutter</b> (language: Dart)</td><td>Google's toolkit for building apps that work on the web, Android and iPhone from one set of code.</td><td>Every screen: sign-in, drives, the share kit, the check-in desk. One codebase gives both the website and the Android app.</td></tr>
+    <tr><td><b>Spring Boot</b> (language: Java 21)</td><td>A widely used framework for building reliable servers, used by banks and large companies.</td><td>The "brain": checks who you are and what you're allowed to do, enforces seat limits, plans slots, sends notifications, records the audit log.</td></tr>
+    <tr><td><b>PostgreSQL</b></td><td>A free, very dependable database.</td><td>Stores everything. It also powers keyword search in the CV bank (full-text search).</td></tr>
+    <tr><td><b>Flyway</b></td><td>Keeps the database's structure in step with the code.</td><td>Each change to the data layout is a numbered script that runs automatically on start-up.</td></tr>
+    <tr><td><b>Docker</b></td><td>Packs the app and everything it needs into one sealed "container" that runs the same everywhere.</td><td>Render builds and runs JobDrives from one container that holds both the server and the website.</td></tr>
+    <tr><td><b>Render</b></td><td>A hosting company that runs your container on the internet with HTTPS.</td><td>Hosts jobdrives.onrender.com. Rebuilds automatically on each update.</td></tr>
+    <tr><td><b>Neon</b></td><td>A hosting company for PostgreSQL databases.</td><td>Holds the production database (free plan) with automatic backups of recent history.</td></tr>
+    <tr><td><b>GitHub</b> and <b>GitHub Pages</b></td><td>Code storage with full history; free hosting for simple web pages.</td><td>The code lives at github.com/Adhrit15/jobdrives; the product page with the QR code is on GitHub Pages.</td></tr>
+    <tr><td><b>Google Identity</b> and <b>Google Drive API</b></td><td>Google's official ways for websites to sign people in and save files to Drive.</td><td>"Continue with Google". JobDrives can only see files it creates in the company's Drive, nothing else.</td></tr>
+    <tr><td><b>Apache Tika</b></td><td>A library that reads text out of PDF and Word files.</td><td>Reads CVs to find skills for the profile match, and to make the CV bank searchable.</td></tr>
+    <tr><td><b>WebSockets (STOMP)</b></td><td>A permanently open line between browser and server.</td><td>The recruiter's list updates live, without refreshing, when someone enrols.</td></tr>
+    <tr><td><b>JWT</b> tokens and <b>Argon2</b></td><td>Digital "wristbands" that prove you're signed in; a slow, secure way to store passwords.</td><td>Sign-in lasts safely across visits; passwords are never stored as readable text.</td></tr>
+    <tr><td><b>qr_flutter</b></td><td>A small library that draws QR codes.</td><td>Draws the QR codes on flyers and in the share kit, right in the browser.</td></tr>
+    <tr><td><b>Firebase Cloud Messaging</b> (ready, optional)</td><td>Google's free phone notification service.</td><td>Can send push notifications to the Android app once a Firebase project is set up.</td></tr>
+    <tr><td><b>Testcontainers</b> and <b>Flutter tests</b></td><td>Tools that run the real system in a sandbox and check it automatically.</td><td>224 automatic checks run before changes go live.</td></tr>
+  </table>
+</div>
+
+<!-- 6. Safety -->
+<div class="page">
+  <div class="kicker">Part 5</div>
+  <h2>Safety, privacy and trust</h2>
+  <ul>
+    <li><b>No fake drives.</b> Companies are approved by the JobDrives team; recruiters are approved by their company. Admins can pause a company or a person instantly.</li>
+    <li><b>Passwords</b> must be at least 10 characters, can't contain your email name, and are stored only as a one-way scrambled form (Argon2). Nobody, not even the admin, can read them.</li>
+    <li><b>Too many tries are blocked.</b> Repeated wrong passwords, codes or sign-ups from one place are slowed down automatically (rate limits).</li>
+    <li><b>CVs are private.</b> Only recruiters of a company the candidate applied to can open a CV. Each link works for 5 minutes only, and every CV view is recorded.</li>
+    <li><b>Audit log.</b> Every important action (approvals, outcomes, exports, password changes) is written to a log that the database itself refuses to edit or delete.</li>
+    <li><b>Results stay private until published.</b> Candidates see their outcome only after the recruiter publishes results.</li>
+    <li><b>Exports are careful.</b> The spreadsheet has contact details only for selected people, and is protected against "spreadsheet formula" tricks.</li>
+    <li><b>Google Drive access is minimal.</b> JobDrives asks Google only for permission to manage the files it creates, and stores that permission encrypted.</li>
+    <li><b>No secrets in the code.</b> The database address, admin password and Google keys are typed only into the Render dashboard, never into the code on GitHub.</li>
+    <li><b>Candidates are told.</b> When applying, candidates agree that the company may keep a copy of their CV. A privacy notice and terms are in the app; they can delete their account at any time.</li>
+  </ul>
+  <div class="box tip"><b>Before a big public launch:</b> have a lawyer review the privacy notice and terms (they're written in plain language as a starting point), and decide how long companies may keep CVs. Indian data-protection law (the DPDP Act) asks for clear consent and a way to withdraw it, and both are built in.</div>
+
+  <div class="kicker" style="margin-top:22px">Part 6</div>
+  <h2>Where it runs, what it costs, how it grows</h2>
+  <table>
+    <tr><th>Stage</th><th>Set-up</th><th>Monthly cost</th><th>Good for</th></tr>
+    <tr><td><b>Now</b></td><td>Render free + Neon free + GitHub Pages</td><td>₹0</td><td>About 100 people an hour. The site "sleeps" after 15 quiet minutes; the next visitor waits about a minute. Around 2,000 CVs fit.</td></tr>
+    <tr><td><b>Step 1</b></td><td>Render Starter</td><td>about $7</td><td>Never sleeps. The most useful first upgrade for a public site.</td></tr>
+    <tr><td><b>Step 2</b></td><td>CVs on Cloudflare R2 (already supported)</td><td>free up to 10 GB</td><td>Tens of thousands of CVs.</td></tr>
+    <tr><td><b>Step 3</b></td><td>Own address, e.g. jobdrives.mybitsolutions.com</td><td>free</td><td>A professional link; old links keep working.</td></tr>
+    <tr><td><b>Step 4</b></td><td>Bigger server + paid database</td><td>about $25–45</td><td>Hundreds of people at the same minute, e.g. large campus drives.</td></tr>
+  </table>
+  <p class="muted">Prices change. Check each provider's pricing page. The full analysis is in docs/hosting.md.</p>
+</div>
+
+<!-- 7. How it was made -->
+<div class="page">
+  <div class="kicker">Part 7</div>
+  <h2>How it was made</h2>
+  <p>JobDrives was built in stages. Each stage was finished, tested and recorded before the next began.</p>
+  <ol>
+    <li><b>Foundations.</b> Sign-in, the admin console, candidate profiles, CV upload with automatic skill detection.</li>
+    <li><b>Drives and matching.</b> Drives with roles and eligibility; a transparent profile-match score (skills required and preferred, experience, CV keywords). The formula is documented so recruiters can trust it.</li>
+    <li><b>Enrolment.</b> The strict seat limit, waitlist, manual approval, reconfirmation, and the live recruiter view.</li>
+    <li><b>Communication.</b> Announcements, private chats, in-app and push notifications.</li>
+    <li><b>Interview slots.</b> Planning the day into time slots, first come earliest slot, with alerts when times change.</li>
+    <li><b>Public demo.</b> Deployed on Render and Neon with demo accounts, to show people.</li>
+    <li><b>Production (this release).</b> Demo removed; public sign-up with Google; company registration and approvals; drive-day tools; results; CV bank; Google Drive copies; share kit with flyers and QR codes; the BhaskyITSolutions brand.</li>
+  </ol>
+
+  <h3>How quality is kept</h3>
+  <ul>
+    <li><b>Automatic tests:</b> 154 server tests run against a real database in a sandbox; 70 app tests click through screens like a user would, including at 200% text size for accessibility.</li>
+    <li><b>Real end-to-end check:</b> before release, the production version was run on a PC and the whole journey was walked through. Tanuja signed up and was approved, posted a drive, a candidate scanned in, enrolled, was checked in, selected and notified, and the export and CV search worked. That check found and fixed a bug where QR links opened the home page instead of the drive.</li>
+    <li><b>Decision log:</b> every design choice and assumption is recorded with a number (D-1 to D-80) in docs/assumptions.md, so anyone can see why things work the way they do.</li>
+    <li><b>Small, labelled updates:</b> each change is saved to GitHub as a clearly described step, so it's easy to see what changed and to undo it if needed.</li>
+  </ul>
+
+  <h3>What's next (ideas)</h3>
+  <ul>
+    <li>Google sign-in and push notifications in the Android app, then Play Store release.</li>
+    <li>SMS or WhatsApp alerts (paid per message) for candidates without email habits.</li>
+    <li>Analytics for companies: turn-up rate, time-to-result, source of candidates.</li>
+    <li>Paid plans for companies (see the pitch).</li>
+  </ul>
+</div>
+
+<!-- 8. Pitch -->
+<div class="page">
+  <div class="kicker">Part 8</div>
+  <h2>How to pitch JobDrives</h2>
+
+  <div class="box tip"><b>One-liner:</b> <q>JobDrives runs walk-in hiring drives end to end: candidates book a seat and an interview time, and recruiters check in, grade and publish results from their phone.</q></div>
+
+  <h3>The 30-second story</h3>
+  <p><q>Walk-in drives are chaos. Companies post on WhatsApp, a thousand people show up for two hundred seats, half aren't eligible, and nobody knows when they'll be seen or whether they got through. JobDrives fixes that. Candidates check their eligibility and match before travelling, book a guaranteed seat, and get a time slot and token. Recruiters run the day from one screen and publish results with one tap. Every CV stays in the company's own searchable talent pool. It's live, it's free for candidates, and it's built by BhaskyITSolutions.</q></p>
+
+  <div class="two">
+    <div>
+      <h3>For companies (the buyers)</h3>
+      <ul>
+        <li>Only eligible people turn up, and only as many as there are seats.</li>
+        <li>No paper tokens or spreadsheets on the day.</li>
+        <li>Results out the same day; HR gets a clean export.</li>
+        <li>A searchable CV bank grows with every drive, plus a copy in their own Google Drive.</li>
+        <li>Flyers and QR codes for every drive, ready to post.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>For candidates</h3>
+      <ul>
+        <li>No wasted trip: know eligibility and match first.</li>
+        <li>A guaranteed seat and a time, not a queue.</li>
+        <li>Clear instructions: what to bring, where, how selection works.</li>
+        <li>A real result instead of silence.</li>
+        <li>Free, and no drive on JobDrives may charge candidates.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>A 5-minute live demo</h3>
+  <ol>
+    <li>Open the site a minute early to wake it up (free plan).</li>
+    <li>As a recruiter, open a drive and show the <b>share kit</b>: scan the flyer's QR code with your phone, and the drive opens.</li>
+    <li>On the phone, create a candidate account, see the match, enrol, and show the token and time slot.</li>
+    <li>Back on the laptop: the enrolment appeared live. Open the <b>check-in desk</b>, type the token, and check in.</li>
+    <li><b>Assess</b>: 4 stars, Selected. Open <b>Results</b>, then <b>Publish</b>. The phone shows "You've been selected".</li>
+    <li>Finish with the <b>CV bank</b>: search a skill.</li>
+  </ol>
+
+  <h3>Questions you'll be asked</h3>
+  <table>
+    <tr><th style="width:36%">Question</th><th>Answer</th></tr>
+    <tr><td>How do you stop fake companies?</td><td>Every company is approved by us; every recruiter by their company. Every action is logged.</td></tr>
+    <tr><td>What if more people turn up than booked?</td><td>Booking is strict and slots spread arrivals over the day. Walk-ins without a booking can still be handled at the desk; the list shows exactly who's expected.</td></tr>
+    <tr><td>Is candidate data safe?</td><td>Private CV links that expire in 5 minutes, scrambled passwords, an unchangeable audit log, minimal Google permissions. See Part 5.</td></tr>
+    <tr><td>Can it handle a big drive?</td><td>Tested with 150 people enrolling at the same instant. For very large events, upgrade hosting for about $7–45 a month.</td></tr>
+    <tr><td>How will you make money?</td><td>Free for candidates. Possible models: per-drive fee for companies, a monthly plan with the CV bank and Drive copy, or premium features (SMS alerts, analytics, custom branding).</td></tr>
+    <tr><td>Why not just use a Google Form?</td><td>A form can't enforce seats, plan time slots, check people in, grade, publish results or notify anyone. JobDrives does the whole day.</td></tr>
+  </table>
+</div>
+
+<!-- 9. Running it + glossary -->
+<div class="page">
+  <div class="kicker">Part 9</div>
+  <h2>Running it day to day</h2>
+  <table>
+    <tr><th style="width:32%">Task</th><th>Where</th></tr>
+    <tr><td>Approve a new company</td><td>Sign in as Adhrit → admin console → <i>Companies</i> → Approve</td></tr>
+    <tr><td>Approve a recruiter for BhaskyITSolutions</td><td><i>BhaskyITSolutions drives</i> → building icon (<i>Company and team</i>) → Approve</td></tr>
+    <tr><td>Connect Google Drive for CV copies</td><td><i>Company and team</i> → Connect Google Drive (needs the Google set-up in the deploy guide)</td></tr>
+    <tr><td>Share JobDrives itself</td><td>The QR icon on the sign-in page or admin console; or the product page's QR code</td></tr>
+    <tr><td>Change a server setting or secret</td><td>Render dashboard → jobdrives → Environment</td></tr>
+    <tr><td>Update the website</td><td>Changes saved to GitHub (main branch) go live automatically in about 15 minutes</td></tr>
+    <tr><td>Back up the database</td><td>Neon dashboard (restore points), or a full copy with pg_dump before big events</td></tr>
+    <tr><td>Step-by-step set-up guide</td><td>docs/deploy-render.md in the GitHub repository</td></tr>
+  </table>
+
+  <h2 style="margin-top:20px">Glossary</h2>
+  <table>
+    <tr><td style="width:24%"><b>API</b></td><td>The "menu" of requests the app can make to the server (e.g. "enrol me in this drive").</td></tr>
+    <tr><td><b>Backend / server</b></td><td>The program on Render that holds the rules and talks to the database.</td></tr>
+    <tr><td><b>Frontend / app</b></td><td>What people see and tap; built with Flutter.</td></tr>
+    <tr><td><b>Database</b></td><td>Where all information is stored permanently (PostgreSQL on Neon).</td></tr>
+    <tr><td><b>Deploy</b></td><td>Putting a new version of the code live on the internet.</td></tr>
+    <tr><td><b>Repository (repo)</b></td><td>The folder of code on GitHub, with its full history.</td></tr>
+    <tr><td><b>Commit / push</b></td><td>Saving a described change to the code's history / sending it to GitHub.</td></tr>
+    <tr><td><b>Environment variable</b></td><td>A setting (like a password or web address) given to the server from outside the code, so secrets never sit in the code.</td></tr>
+    <tr><td><b>OAuth</b></td><td>The standard "Sign in with Google / allow access" flow, where Google asks the user's permission.</td></tr>
+    <tr><td><b>HTTPS</b></td><td>The padlock: traffic between the browser and the site is encrypted.</td></tr>
+    <tr><td><b>Cold start</b></td><td>The wait while a sleeping free server wakes up.</td></tr>
+    <tr><td><b>Audit log</b></td><td>A permanent record of who did what and when.</td></tr>
+    <tr><td><b>Full-text search</b></td><td>Searching inside documents' words, as the CV bank does.</td></tr>
+    <tr><td><b>Open Graph</b></td><td>Hidden page tags that make WhatsApp and LinkedIn show a nice preview card for a link.</td></tr>
+  </table>
+
+  <p class="footer-note">JobDrives is a product of BhaskyITSolutions (mybitsolutions.com). Source: github.com/Adhrit15/jobdrives · Website: jobdrives.onrender.com · Product page: adhrit15.github.io/jobdrives</p>
+</div>
+</body>
+</html>
