@@ -3,11 +3,13 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/auth/auth_controller.dart';
+import '../../core/auth/session.dart';
 import '../../core/widgets/async_view.dart';
 import '../../core/widgets/brand.dart';
 import '../drives/drive_api.dart';
 import '../drives/drive_models.dart';
 import '../drives/drive_widgets.dart';
+import '../share/share_site.dart';
 
 class RecruiterHomeScreen extends ConsumerWidget {
   const RecruiterHomeScreen({super.key});
@@ -36,14 +38,32 @@ class RecruiterHomeScreen extends ConsumerWidget {
             },
           ),
           IconButton(
-            tooltip: 'Change password',
-            icon: const Icon(Icons.password),
-            onPressed: () => context.push('/change-password'),
+            tooltip: 'Company and team',
+            icon: const Icon(Icons.apartment_rounded),
+            onPressed: () => context.push('/recruiter/company'),
           ),
           IconButton(
-            tooltip: 'Sign out',
-            icon: const Icon(Icons.logout),
-            onPressed: () => ref.read(authControllerProvider.notifier).signOut(),
+            tooltip: 'CV bank',
+            icon: const Icon(Icons.manage_search),
+            onPressed: () => context.push('/recruiter/cv-bank'),
+          ),
+          PopupMenuButton<String>(
+            tooltip: 'More',
+            onSelected: (v) => switch (v) {
+              'share' => showShareSite(context),
+              'password' => context.push('/change-password'),
+              'admin' => context.go('/admin'),
+              _ => ref.read(authControllerProvider.notifier).signOut(),
+            },
+            itemBuilder: (_) => [
+              if (user?.role == Role.admin) const PopupMenuItem(value: 'admin', child: Text('Admin console')),
+              const PopupMenuItem(value: 'share', child: Text('Share JobDrives')),
+              PopupMenuItem(
+                value: 'password',
+                child: Text(user?.hasPassword ?? true ? 'Change password' : 'Set a password'),
+              ),
+              const PopupMenuItem(value: 'signout', child: Text('Sign out')),
+            ],
           ),
         ],
       ),
@@ -55,6 +75,7 @@ class RecruiterHomeScreen extends ConsumerWidget {
         icon: const Icon(Icons.add),
         label: const Text('New drive'),
       ),
+      bottomNavigationBar: const CreditFooter(),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(

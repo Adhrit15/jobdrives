@@ -10,6 +10,8 @@ class Company {
     required this.slug,
     required this.active,
     required this.recruiterCount,
+    this.approval = 'APPROVED',
+    this.website,
   });
 
   final String id;
@@ -18,12 +20,20 @@ class Company {
   final bool active;
   final int recruiterCount;
 
+  /// PENDING while a self-registered company waits for review (D-72).
+  final String approval;
+  final String? website;
+
+  bool get pending => approval == 'PENDING';
+
   factory Company.fromJson(Map<String, dynamic> j) => Company(
     id: j['id'] as String,
     name: j['name'] as String,
     slug: j['slug'] as String,
     active: j['active'] as bool,
     recruiterCount: (j['recruiterCount'] as num).toInt(),
+    approval: (j['approval'] as String?) ?? 'APPROVED',
+    website: j['website'] as String?,
   );
 }
 
@@ -113,6 +123,9 @@ abstract class AdminApi {
   Future<List<Company>> companies();
   Future<Company> createCompany(String name);
   Future<Company> setCompanyActive(String id, bool active);
+
+  /// Returns the updated company list.
+  Future<List<Company>> decideCompany(String id, {required bool approve});
   Future<List<Recruiter>> recruiters({String? companyId});
   Future<IssuedPassword> createRecruiter({
     required String companyId,
@@ -140,6 +153,12 @@ class DioAdminApi implements AdminApi {
   Future<Company> createCompany(String name) async {
     final res = await _dio.post<Map<String, dynamic>>('$_base/companies', data: {'name': name});
     return Company.fromJson(res.data!);
+  }
+
+  @override
+  Future<List<Company>> decideCompany(String id, {required bool approve}) async {
+    final res = await _dio.post<List<dynamic>>('$_base/companies/$id/${approve ? 'approve' : 'reject'}');
+    return res.data!.map((e) => Company.fromJson(e as Map<String, dynamic>)).toList();
   }
 
   @override

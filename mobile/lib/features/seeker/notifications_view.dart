@@ -58,7 +58,9 @@ class _NotificationsViewState extends ConsumerState<NotificationsView> {
                     title: Text(n.title, style: n.read ? null : const TextStyle(fontWeight: FontWeight.w600)),
                     subtitle: Text('${n.body}\n${formatWhen(n.createdAt)}'),
                     isThreeLine: true,
-                    onTap: n.driveId == null
+                    onTap: n.kind == 'JOIN_REQUEST' && !seeker
+                        ? () => context.push('/recruiter/company')
+                        : n.driveId == null
                         ? null
                         : () {
                             if (seeker) {
@@ -89,6 +91,12 @@ class _NotificationsViewState extends ConsumerState<NotificationsView> {
     'THREAD_MESSAGE' => Icons.chat_bubble_outline,
     'RECONFIRM_REQUEST' => Icons.priority_high,
     'SLOT_ASSIGNED' || 'SLOT_CHANGED' => Icons.schedule,
+    'RESULT_SELECTED' => Icons.celebration_outlined,
+    'RESULT_ON_HOLD' => Icons.hourglass_bottom_rounded,
+    'RESULT_NOT_SELECTED' => Icons.info_outline,
+    'JOIN_REQUEST' || 'COMPANY_REQUEST' => Icons.person_add_alt_1_outlined,
+    'MEMBERSHIP_APPROVED' || 'COMPANY_APPROVED' => Icons.verified_outlined,
+    'MEMBERSHIP_REJECTED' || 'COMPANY_REJECTED' => Icons.block_outlined,
     _ => Icons.notifications_none,
   };
 }

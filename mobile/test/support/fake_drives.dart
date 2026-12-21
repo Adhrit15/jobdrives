@@ -5,6 +5,8 @@ import 'package:jobdrive/features/drives/drive_api.dart';
 import 'package:jobdrive/features/drives/drive_models.dart';
 import 'package:jobdrive/features/drives/live_roster.dart';
 
+import 'fakes.dart' show apiError;
+
 DriveRole sampleRole(String id, String name, {double? minPct, List<Named> required = const [Named('JAVA', 'Java')]}) =>
     DriveRole(
       id: id,
@@ -170,6 +172,7 @@ Enrollee sampleEnrollee(
   String name = 'Ravi Kumar',
   int score = 82,
   InterviewSlot? slot = const InterviewSlot('s1', 1, '10:00:00', '10:42:00'),
+  int token = 1,
 }) => Enrollee(
   id: id,
   roleId: 'r1',
@@ -197,6 +200,7 @@ Enrollee sampleEnrollee(
     hasCv: true,
   ),
   slot: slot,
+  day: DriveDay(tokenNo: token),
 );
 
 class FakeRecruiterApi implements RecruiterApi {
@@ -253,7 +257,7 @@ class FakeRecruiterApi implements RecruiterApi {
   @override
   Future<Roster> roster(String driveId) async => Roster(await drive(driveId), enrollees);
 
-  Enrollee _with(String id, {String? status, bool? shortlisted, InterviewSlot? slot}) {
+  Enrollee _with(String id, {String? status, bool? shortlisted, InterviewSlot? slot, DriveDay? day}) {
     final i = enrollees.indexWhere((e) => e.id == id);
     final e = enrollees[i];
     final n = Enrollee(
@@ -272,6 +276,7 @@ class FakeRecruiterApi implements RecruiterApi {
       unreadMessages: e.unreadMessages,
       seeker: e.seeker,
       slot: slot ?? e.slot,
+      day: day ?? e.day,
     );
     enrollees = [...enrollees]..[i] = n;
     return n;
@@ -327,6 +332,92 @@ class FakeRecruiterApi implements RecruiterApi {
     ];
     return slotList;
   }
+
+  final List<(String, bool)> checkIns = [];
+  final List<String> assessed = [];
+  int published = 0;
+
+  @override
+  Future<Enrollee> checkIn(String id, {required bool arrived}) async {
+    checkIns.add((id, arrived));
+    final e = enrollees.firstWhere((x) => x.id == id);
+    return _with(
+      id,
+      day: DriveDay(
+        tokenNo: e.day.tokenNo,
+        checkedInAt: arrived ? DateTime(2026, 12, 10, 9) : null,
+        rating: e.day.rating,
+        panelNote: e.day.panelNote,
+        outcome: e.day.outcome,
+      ),
+    );
+  }
+
+  @override
+  Future<Enrollee> byToken(String driveId, int token) async {
+    for (final e in enrollees) {
+      if (e.day.tokenNo == token) return e;
+    }
+    throw apiError(404, 'TOKEN_NOT_FOUND', 'No candidate has token $token.');
+  }
+
+  @override
+  Future<Enrollee> assess(
+    String id, {
+    int? rating,
+    String? panelNote,
+    String? outcome,
+    String? outcomeNote,
+    bool clearRating = false,
+    bool clearOutcome = false,
+  }) async {
+    assessed.add('$id:$rating:$outcome');
+    final e = enrollees.firstWhere((x) => x.id == id);
+    return _with(
+      id,
+      day: DriveDay(
+        tokenNo: e.day.tokenNo,
+        checkedInAt: e.day.checkedInAt,
+        rating: clearRating ? null : rating ?? e.day.rating,
+        panelNote: panelNote ?? e.day.panelNote,
+        outcome: clearOutcome ? null : outcome ?? e.day.outcome,
+        outcomeNote: outcomeNote,
+      ),
+    );
+  }
+
+  DriveResults _results() => DriveResults(
+    publishedAt: published > 0 ? DateTime(2026, 12, 10, 18) : null,
+    pendingDecisions: enrollees.where((e) => e.day.checkedIn && e.day.outcome == null).length,
+    roles: [
+      RoleResult(
+        'Java Developer',
+        5,
+        enrollees.where((e) => e.status == 'CONFIRMED').length,
+        enrollees.where((e) => e.day.checkedIn).length,
+        enrollees.where((e) => e.day.outcome == 'SELECTED').length,
+        enrollees.where((e) => e.day.outcome == 'ON_HOLD').length,
+        enrollees.where((e) => e.day.outcome == 'NOT_SELECTED').length,
+      ),
+    ],
+    selected: [
+      for (final e in enrollees)
+        if (e.day.outcome == 'SELECTED')
+          SelectedCandidate(e.day.tokenNo ?? 0, e.seeker?.name ?? '', e.roleName, e.day.rating, e.day.outcomeNote),
+    ],
+  );
+
+  @override
+  Future<DriveResults> results(String driveId) async => _results();
+
+  @override
+  Future<DriveResults> publishResults(String driveId) async {
+    published++;
+    return _results();
+  }
+
+  @override
+  Future<List<int>> exportCsv(String driveId) async => 'token,name\n1,Ravi Kumar\n'.codeUnits;
 
   @override
   Future<List<SlotInfo>> moveToSlot(String enrollmentId, String slotId) async {

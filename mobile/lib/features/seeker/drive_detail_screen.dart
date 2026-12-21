@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/api/api_client.dart';
 import '../../core/widgets/async_view.dart';
 import '../drives/drive_api.dart';
+import '../drives/drive_info.dart';
 import '../drives/drive_models.dart';
 import '../drives/drive_widgets.dart';
 
@@ -70,7 +71,8 @@ class _BodyState extends ConsumerState<_Body> {
           waitlist
               ? "All slots are taken. If someone drops out, you'll be moved up automatically and notified."
               : 'Report by ${formatTime(d.reportingTime)} on ${formatDate(d.date)} at ${d.venueName}. '
-                    'Your profile and CV will be shared with the recruiter.'
+                    'Your profile and CV will be shared with ${d.companyName}, who may keep a copy of your CV '
+                    'for future openings.'
                     '${d.manualApproval ? ' The recruiter will review your enrollment.' : ''}',
         ),
         actions: [
@@ -156,8 +158,11 @@ class _BodyState extends ConsumerState<_Body> {
           const IconLine(icon: Icons.how_to_reg_outlined, text: 'The recruiter reviews each enrollment'),
         const SizedBox(height: 12),
         SlotsBar(drive: d),
+        const SizedBox(height: 12),
+        DriveInfoSections(drive: d),
         if (me != null) ...[
           const SizedBox(height: 16),
+          if (me.result != null) ResultCard(result: me.result!, note: me.resultNote, companyName: d.companyName),
           _MyPlace(
             me: me,
             onWithdraw: active ? () => _withdraw(me) : null,
@@ -230,7 +235,7 @@ class _MyPlace extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final help = switch (me.status) {
-      'CONFIRMED' => 'Your place is confirmed. Bring your CV and a photo ID.',
+      'CONFIRMED' => 'Your place is confirmed. Bring your CV and a photo ID, and show your token at the desk.',
       'PENDING' => "The recruiter hasn't reviewed your enrollment yet. Your place is held meanwhile.",
       'WAITLISTED' => "You'll be moved up automatically if someone drops out.",
       'REJECTED' => "The recruiter didn't accept this enrollment.",
@@ -250,6 +255,10 @@ class _MyPlace extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(help, style: text.bodyMedium),
+            if (me.tokenNo != null && (me.status == 'CONFIRMED' || me.status == 'PENDING')) ...[
+              const SizedBox(height: 12),
+              TokenBadge(tokenNo: me.tokenNo!, checkedIn: me.checkedIn),
+            ],
             if (me.slot != null && (me.status == 'CONFIRMED' || me.status == 'PENDING')) ...[
               const SizedBox(height: 12),
               InterviewSlotCard(slot: me.slot!, pending: me.status == 'PENDING'),

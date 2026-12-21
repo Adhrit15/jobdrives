@@ -13,6 +13,8 @@ import '../drives/drive_api.dart';
 import '../drives/drive_models.dart';
 import '../drives/drive_widgets.dart';
 import '../drives/live_roster.dart';
+import '../share/share_kit.dart';
+import 'drive_day.dart';
 import 'drive_form_screen.dart';
 
 /// One drive for its recruiter: details, actions, announcements and the live enrollee list.
@@ -25,9 +27,9 @@ class RecruiterDriveScreen extends ConsumerStatefulWidget {
   ConsumerState<RecruiterDriveScreen> createState() => _RecruiterDriveScreenState();
 }
 
-enum _Filter { all, confirmed, pending, waitlisted, shortlisted, other }
+enum _Filter { all, confirmed, pending, waitlisted, shortlisted, checkedIn, selected, other }
 
-enum _Sort { score, slot, newest }
+enum _Sort { score, slot, token, newest }
 
 class _RecruiterDriveScreenState extends ConsumerState<RecruiterDriveScreen> {
   AsyncValue<Roster> _roster = const AsyncLoading();
@@ -207,6 +209,34 @@ class _RecruiterDriveScreenState extends ConsumerState<RecruiterDriveScreen> {
     );
   }
 
+  void _updated(Enrollee e) {
+    final r = _roster.value;
+    if (r == null || !mounted) return;
+    setState(() => _roster = AsyncData(Roster(r.drive, [for (final x in r.enrollees) x.id == e.id ? e : x])));
+  }
+
+  Future<void> _assess(Enrollee e) async {
+    final a = await showDialog<Assessment>(
+      context: context,
+      builder: (_) => AssessDialog(enrollee: e),
+    );
+    if (a == null) return;
+    await _replace(
+      () => _api.assess(
+        e.id,
+        rating: a.rating,
+        panelNote: a.panelNote,
+        outcome: a.outcome,
+        outcomeNote: a.outcomeNote,
+        clearRating: a.clearRating,
+        clearOutcome: a.clearOutcome,
+      ),
+      _roster.value?.drive.resultsPublished == true && a.outcome != e.day.outcome
+          ? 'Saved. Results are published, so the candidate has been told.'
+          : 'Saved',
+    );
+  }
+
   Future<void> _openCv(Enrollee e) async {
     try {
       await launchUrl(await _api.cvUrl(e.id), mode: LaunchMode.externalApplication);
@@ -226,6 +256,12 @@ class _RecruiterDriveScreenState extends ConsumerState<RecruiterDriveScreen> {
             Padding(
               padding: const EdgeInsets.only(right: 8),
               child: _LiveDot(connected: _live?.connected.value ?? false),
+            ),
+          if (r != null && !r.drive.isDraft)
+            IconButton(
+              tooltip: 'Share drive',
+              icon: const Icon(Icons.ios_share_rounded),
+              onPressed: () => showShareKit(context, r.drive),
             ),
           if (r != null) _menu(r.drive),
         ],
@@ -261,6 +297,8 @@ class _RecruiterDriveScreenState extends ConsumerState<RecruiterDriveScreen> {
           await _driveAction(() => _api.close(d.id), 'Enrollment closed');
         case 'reopen':
           await _driveAction(() => _api.reopen(d.id), 'Enrollment reopened');
+        case 'share':
+          await showShareKit(context, d);
         case 'delete':
           try {
             await _api.deleteDraft(d.id);
@@ -278,6 +316,7 @@ class _RecruiterDriveScreenState extends ConsumerState<RecruiterDriveScreen> {
       if (d.status == 'CLOSED' && d.closeReason != 'CUTOFF')
         const PopupMenuItem(value: 'reopen', child: Text('Reopen enrollment')),
       if (d.isDraft) const PopupMenuItem(value: 'delete', child: Text('Delete draft')),
+      const PopupMenuItem(value: 'share', child: Text('Share: flyer, QR, link')),
     ],
   );
 
@@ -292,6 +331,8 @@ class _RecruiterDriveScreenState extends ConsumerState<RecruiterDriveScreen> {
             _Filter.pending => e.status == 'PENDING',
             _Filter.waitlisted => e.status == 'WAITLISTED',
             _Filter.shortlisted => e.shortlisted,
+            _Filter.checkedIn => e.day.checkedIn,
+            _Filter.selected => e.day.outcome == 'SELECTED',
             _Filter.other => e.status == 'REJECTED' || e.status == 'WITHDRAWN',
           },
         )
@@ -300,6 +341,7 @@ class _RecruiterDriveScreenState extends ConsumerState<RecruiterDriveScreen> {
       (a, b) => switch (_sort) {
         _Sort.score => (b.effectiveScore ?? -1).compareTo(a.effectiveScore ?? -1),
         _Sort.newest => b.enrolledAt.compareTo(a.enrolledAt),
+        _Sort.token => (a.day.tokenNo ?? 1 << 20).compareTo(b.day.tokenNo ?? 1 << 20),
         _Sort.slot =>
           (a.slot?.number ?? 1 << 20).compareTo(b.slot?.number ?? 1 << 20) != 0
               ? (a.slot?.number ?? 1 << 20).compareTo(b.slot?.number ?? 1 << 20)
@@ -354,6 +396,21 @@ class _RecruiterDriveScreenState extends ConsumerState<RecruiterDriveScreen> {
             ),
           ),
         ],
+        if (!d.isDraft) ...[
+          const SizedBox(height: 16),
+          _DayTools(
+            roster: roster,
+            onDesk: () => showDialog<void>(
+              context: context,
+              builder: (_) => CheckInDesk(driveId: d.id, onChanged: _updated),
+            ),
+            onResults: () async {
+              await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ResultsScreen(drive: d)));
+              _load();
+            },
+            onShare: () => showShareKit(context, d),
+          ),
+        ],
         _AnnouncementList(driveId: d.id),
         const SectionTitle('Enrollees'),
         SingleChildScrollView(
@@ -367,6 +424,8 @@ class _RecruiterDriveScreenState extends ConsumerState<RecruiterDriveScreen> {
                   (_Filter.pending, 'Pending ${roster.count('PENDING')}'),
                 (_Filter.waitlisted, 'Waitlist ${roster.count('WAITLISTED')}'),
                 (_Filter.shortlisted, 'Shortlisted ${roster.enrollees.where((e) => e.shortlisted).length}'),
+                (_Filter.checkedIn, 'Checked in ${roster.enrollees.where((e) => e.day.checkedIn).length}'),
+                (_Filter.selected, 'Selected ${roster.enrollees.where((e) => e.day.outcome == 'SELECTED').length}'),
                 (_Filter.other, 'Withdrawn / rejected'),
               ])
                 Padding(
@@ -388,6 +447,7 @@ class _RecruiterDriveScreenState extends ConsumerState<RecruiterDriveScreen> {
             label: Text(switch (_sort) {
               _Sort.score => 'Sorted by match score',
               _Sort.slot => 'Sorted by interview slot',
+              _Sort.token => 'Sorted by token',
               _Sort.newest => 'Sorted by newest',
             }),
           ),
@@ -415,11 +475,69 @@ class _RecruiterDriveScreenState extends ConsumerState<RecruiterDriveScreen> {
               e.shortlisted ? 'Removed from shortlist' : 'Shortlisted',
             ),
             onScore: () => _adjustScore(e),
+            onAssess: () => _assess(e),
+            onCheckIn: e.status == 'CONFIRMED'
+                ? () => _replace(
+                    () => _api.checkIn(e.id, arrived: !e.day.checkedIn),
+                    e.day.checkedIn ? 'Check-in undone' : 'Checked in',
+                  )
+                : null,
             onCv: () => _openCv(e),
             onMessage: () => context.push('/recruiter/enrollments/${e.id}/messages'),
             onSlot: e.slot != null && d.closeReason != 'CUTOFF' ? () => _move(e) : null,
           ),
       ],
+    );
+  }
+}
+
+/// The drive-day toolbar: arrivals so far, the check-in desk, results and sharing.
+class _DayTools extends StatelessWidget {
+  const _DayTools({required this.roster, required this.onDesk, required this.onResults, required this.onShare});
+
+  final Roster roster;
+  final VoidCallback onDesk, onResults, onShare;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final confirmed = roster.count('CONFIRMED');
+    final came = roster.enrollees.where((e) => e.day.checkedIn).length;
+    final decided = roster.enrollees.where((e) => e.day.outcome != null).length;
+    final d = roster.drive;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Drive day', style: text.titleMedium),
+            const SizedBox(height: 4),
+            Text(
+              '$came of $confirmed confirmed checked in · $decided decided'
+              '${d.resultsPublished ? ' · results published' : ''}',
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton.icon(
+                  onPressed: onDesk,
+                  icon: const Icon(Icons.how_to_reg),
+                  label: const Text('Check-in desk'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: onResults,
+                  icon: const Icon(Icons.emoji_events_outlined),
+                  label: const Text('Results'),
+                ),
+                OutlinedButton.icon(onPressed: onShare, icon: const Icon(Icons.qr_code_2), label: const Text('Share')),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -473,6 +591,8 @@ class _EnrolleeCard extends StatelessWidget {
     required this.onReject,
     required this.onShortlist,
     required this.onScore,
+    required this.onAssess,
+    required this.onCheckIn,
     required this.onCv,
     required this.onMessage,
     required this.onSlot,
@@ -480,8 +600,8 @@ class _EnrolleeCard extends StatelessWidget {
 
   final Enrollee e;
   final bool isNew;
-  final VoidCallback onApprove, onReject, onShortlist, onScore, onCv, onMessage;
-  final VoidCallback? onSlot;
+  final VoidCallback onApprove, onReject, onShortlist, onScore, onAssess, onCv, onMessage;
+  final VoidCallback? onSlot, onCheckIn;
 
   @override
   Widget build(BuildContext context) {
@@ -510,6 +630,10 @@ class _EnrolleeCard extends StatelessWidget {
                     children: [
                       Row(
                         children: [
+                          if (e.day.tokenNo != null) ...[
+                            Text('#${e.day.tokenNo}', style: text.titleMedium?.copyWith(color: scheme.primary)),
+                            const SizedBox(width: 6),
+                          ],
                           Flexible(child: Text(s?.name ?? 'Deleted account', style: text.titleMedium)),
                           if (e.shortlisted) ...[
                             const SizedBox(width: 4),
@@ -548,6 +672,27 @@ class _EnrolleeCard extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 EnrollmentStatusPill(status: e.status, waitlistPosition: e.waitlistPosition),
+                if (e.day.checkedIn) const StatusPill(label: 'Checked in', tone: PillTone.good, icon: Icons.how_to_reg),
+                if (e.day.outcome != null)
+                  StatusPill(
+                    label: outcomeLabel(e.day.outcome),
+                    tone: switch (e.day.outcome) {
+                      'SELECTED' => PillTone.good,
+                      'ON_HOLD' => PillTone.warn,
+                      _ => PillTone.muted,
+                    },
+                    icon: Icons.flag_outlined,
+                  ),
+                if (e.day.rating != null)
+                  Semantics(
+                    label: 'Rated ${e.day.rating} out of 5',
+                    child: ExcludeSemantics(
+                      child: Text(
+                        '${'★' * e.day.rating!}${'☆' * (5 - e.day.rating!)}',
+                        style: TextStyle(color: Colors.amber.shade800),
+                      ),
+                    ),
+                  ),
                 if (e.slot != null)
                   StatusPill(
                     label: 'Slot ${e.slot!.number} · ${e.slot!.label}',
@@ -565,6 +710,10 @@ class _EnrolleeCard extends StatelessWidget {
               const SizedBox(height: 4),
               Text('Score adjusted from ${e.matchScore}%: ${e.overrideReason}', style: text.bodySmall),
             ],
+            if (e.day.panelNote != null && e.day.panelNote!.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text('Panel: ${e.day.panelNote}', style: text.bodySmall, maxLines: 3, overflow: TextOverflow.ellipsis),
+            ],
             const Divider(height: 20),
             Wrap(
               spacing: 4,
@@ -574,6 +723,18 @@ class _EnrolleeCard extends StatelessWidget {
                   FilledButton(onPressed: onApprove, child: const Text('Approve')),
                   OutlinedButton(onPressed: onReject, child: const Text('Reject')),
                 ],
+                if (onCheckIn != null)
+                  TextButton.icon(
+                    onPressed: onCheckIn,
+                    icon: Icon(e.day.checkedIn ? Icons.undo : Icons.how_to_reg_outlined),
+                    label: Text(e.day.checkedIn ? 'Undo check-in' : 'Check in'),
+                  ),
+                if (e.status == 'CONFIRMED')
+                  TextButton.icon(
+                    onPressed: onAssess,
+                    icon: const Icon(Icons.grading_rounded),
+                    label: const Text('Assess'),
+                  ),
                 if (s?.hasCv ?? false)
                   TextButton.icon(
                     onPressed: onCv,

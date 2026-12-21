@@ -41,6 +41,31 @@ class CompaniesTab extends ConsumerWidget {
     }
   }
 
+  Future<void> _decide(BuildContext context, WidgetRef ref, Company c, bool approve) async {
+    if (!approve) {
+      final ok = await confirm(
+        context,
+        title: 'Decline ${c.name}?',
+        body: 'The person who registered it is told, and cannot post drives for it.',
+        action: 'Decline',
+      );
+      if (!ok) return;
+    }
+    try {
+      await ref.read(adminApiProvider).decideCompany(c.id, approve: approve);
+      ref.invalidate(companiesProvider);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(approve ? '${c.name} approved. Its founder can post drives now.' : '${c.name} declined'),
+          ),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(e))));
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final companies = ref.watch(companiesProvider);
@@ -65,6 +90,41 @@ class CompaniesTab extends ConsumerWidget {
                   separatorBuilder: (_, _) => const SizedBox(height: 8),
                   itemBuilder: (context, i) {
                     final c = list[i];
+                    if (c.pending || c.approval == 'REJECTED') {
+                      return Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(child: Text(c.name, style: Theme.of(context).textTheme.titleMedium)),
+                                  StatusChip(c.pending ? 'Waiting for review' : 'Declined', warning: true),
+                                ],
+                              ),
+                              if (c.website != null) SelectableText(c.website!),
+                              if (c.pending) ...[
+                                const SizedBox(height: 8),
+                                Wrap(
+                                  spacing: 8,
+                                  children: [
+                                    FilledButton(
+                                      onPressed: () => _decide(context, ref, c, true),
+                                      child: Text('Approve', semanticsLabel: 'Approve ${c.name}'),
+                                    ),
+                                    OutlinedButton(
+                                      onPressed: () => _decide(context, ref, c, false),
+                                      child: Text('Decline', semanticsLabel: 'Decline ${c.name}'),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      );
+                    }
                     return Card(
                       child: SwitchListTile(
                         title: Text(c.name),
@@ -74,6 +134,7 @@ class CompaniesTab extends ConsumerWidget {
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             Text('${c.recruiterCount} recruiter${c.recruiterCount == 1 ? '' : 's'}'),
+                            if (c.website != null) Text(c.website!),
                             if (!c.active) const StatusChip('Inactive', warning: true),
                           ],
                         ),

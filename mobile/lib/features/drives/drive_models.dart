@@ -86,6 +86,11 @@ class Drive {
     required this.slotsLeft,
     required this.roles,
     required this.faqs,
+    this.whatToBring = '',
+    this.selectionProcess = '',
+    this.contactNote = '',
+    this.mapUrl,
+    this.resultsPublishedAt,
   });
 
   final String id;
@@ -113,6 +118,17 @@ class Drive {
   final int slotsLeft;
   final List<DriveRole> roles;
   final List<Faq> faqs;
+
+  /// What candidates need to know before the day (D-74). Empty when not given.
+  final String whatToBring;
+  final String selectionProcess;
+  final String contactNote;
+  final String? mapUrl;
+
+  /// Set once the recruiter publishes results to candidates (D-73).
+  final DateTime? resultsPublishedAt;
+
+  bool get resultsPublished => resultsPublishedAt != null;
 
   bool get isOpen => status == 'OPEN';
   bool get isDraft => status == 'DRAFT';
@@ -149,6 +165,11 @@ class Drive {
         slotsLeft: slotsLeft,
         roles: roles,
         faqs: faqs,
+        whatToBring: whatToBring,
+        selectionProcess: selectionProcess,
+        contactNote: contactNote,
+        mapUrl: mapUrl,
+        resultsPublishedAt: resultsPublishedAt,
       );
 
   factory Drive.fromJson(Map<String, dynamic> j) => Drive(
@@ -173,6 +194,11 @@ class Drive {
     slotsLeft: (j['slotsLeft'] as num).toInt(),
     roles: _list(j['roles'], DriveRole.fromJson),
     faqs: _list(j['faqs'], Faq.fromJson),
+    whatToBring: (j['whatToBring'] as String?) ?? '',
+    selectionProcess: (j['selectionProcess'] as String?) ?? '',
+    contactNote: (j['contactNote'] as String?) ?? '',
+    mapUrl: j['mapUrl'] as String?,
+    resultsPublishedAt: j['resultsPublishedAt'] == null ? null : DateTime.parse(j['resultsPublishedAt'] as String),
   );
 }
 
@@ -271,6 +297,10 @@ class MyEnrollment {
     this.waitlistPosition,
     this.reconfirmationDue, [
     this.slot,
+    this.tokenNo,
+    this.checkedIn = false,
+    this.result,
+    this.resultNote,
   ]);
   final String id;
   final String roleId;
@@ -279,6 +309,14 @@ class MyEnrollment {
   final int? waitlistPosition;
   final bool reconfirmationDue;
   final InterviewSlot? slot;
+
+  /// Shown at the desk on the day.
+  final int? tokenNo;
+  final bool checkedIn;
+
+  /// SELECTED, ON_HOLD or NOT_SELECTED, once results are published.
+  final String? result;
+  final String? resultNote;
 
   bool get isActive => const {'PENDING', 'CONFIRMED', 'WAITLISTED'}.contains(status);
 
@@ -290,6 +328,10 @@ class MyEnrollment {
     (j['waitlistPosition'] as num?)?.toInt(),
     (j['reconfirmationDue'] as bool?) ?? false,
     _opt(j['slot'], InterviewSlot.fromJson),
+    (j['tokenNo'] as num?)?.toInt(),
+    (j['checkedIn'] as bool?) ?? false,
+    j['result'] as String?,
+    j['resultNote'] as String?,
   );
 }
 
@@ -369,6 +411,10 @@ class MineEnrollment {
     required this.withdrawReason,
     required this.drive,
     this.slot,
+    this.tokenNo,
+    this.checkedIn = false,
+    this.result,
+    this.resultNote,
   });
 
   final String id;
@@ -379,6 +425,10 @@ class MineEnrollment {
   final String? withdrawReason;
   final Drive drive;
   final InterviewSlot? slot;
+  final int? tokenNo;
+  final bool checkedIn;
+  final String? result;
+  final String? resultNote;
 
   factory MineEnrollment.fromJson(Map<String, dynamic> j) => MineEnrollment(
     id: j['id'] as String,
@@ -389,6 +439,10 @@ class MineEnrollment {
     withdrawReason: j['withdrawReason'] as String?,
     drive: Drive.fromJson(j['drive'] as Map<String, dynamic>),
     slot: _opt(j['slot'], InterviewSlot.fromJson),
+    tokenNo: (j['tokenNo'] as num?)?.toInt(),
+    checkedIn: (j['checkedIn'] as bool?) ?? false,
+    result: j['result'] as String?,
+    resultNote: j['resultNote'] as String?,
   );
 }
 
@@ -448,6 +502,7 @@ class Enrollee {
     required this.unreadMessages,
     required this.seeker,
     this.slot,
+    this.day = const DriveDay(),
   });
 
   final String id;
@@ -465,6 +520,7 @@ class Enrollee {
   final int unreadMessages;
   final EnrolleeProfile? seeker;
   final InterviewSlot? slot;
+  final DriveDay day;
 
   int? get effectiveScore => scoreOverride ?? matchScore;
 
@@ -484,8 +540,111 @@ class Enrollee {
     unreadMessages: (j['unreadMessages'] as num?)?.toInt() ?? 0,
     seeker: _opt(j['seeker'], EnrolleeProfile.fromJson),
     slot: _opt(j['slot'], InterviewSlot.fromJson),
+    day: _opt(j['day'], DriveDay.fromJson) ?? const DriveDay(),
   );
 }
+
+/// The recruiter's record of a candidate on the day (D-73).
+class DriveDay {
+  const DriveDay({this.tokenNo, this.checkedInAt, this.rating, this.panelNote, this.outcome, this.outcomeNote});
+
+  final int? tokenNo;
+  final DateTime? checkedInAt;
+
+  /// 1 to 5.
+  final int? rating;
+  final String? panelNote;
+
+  /// SELECTED, ON_HOLD or NOT_SELECTED.
+  final String? outcome;
+  final String? outcomeNote;
+
+  bool get checkedIn => checkedInAt != null;
+
+  factory DriveDay.fromJson(Map<String, dynamic> j) => DriveDay(
+    tokenNo: (j['tokenNo'] as num?)?.toInt(),
+    checkedInAt: j['checkedInAt'] == null ? null : DateTime.parse(j['checkedInAt'] as String),
+    rating: (j['rating'] as num?)?.toInt(),
+    panelNote: j['panelNote'] as String?,
+    outcome: j['outcome'] as String?,
+    outcomeNote: j['outcomeNote'] as String?,
+  );
+}
+
+/// How a drive went, role by role, and who was selected.
+class DriveResults {
+  const DriveResults({this.publishedAt, required this.pendingDecisions, required this.roles, required this.selected});
+
+  final DateTime? publishedAt;
+
+  /// Candidates who came but have no outcome yet.
+  final int pendingDecisions;
+  final List<RoleResult> roles;
+  final List<SelectedCandidate> selected;
+
+  factory DriveResults.fromJson(Map<String, dynamic> j) => DriveResults(
+    publishedAt: j['publishedAt'] == null ? null : DateTime.parse(j['publishedAt'] as String),
+    pendingDecisions: (j['pendingDecisions'] as num).toInt(),
+    roles: _list(j['roles'], RoleResult.fromJson),
+    selected: _list(j['selected'], SelectedCandidate.fromJson),
+  );
+}
+
+class RoleResult {
+  const RoleResult(
+    this.roleName,
+    this.openings,
+    this.confirmed,
+    this.checkedIn,
+    this.selected,
+    this.onHold,
+    this.notSelected,
+  );
+
+  final String roleName;
+  final int openings;
+  final int confirmed;
+  final int checkedIn;
+  final int selected;
+  final int onHold;
+  final int notSelected;
+
+  factory RoleResult.fromJson(Map<String, dynamic> j) => RoleResult(
+    j['roleName'] as String,
+    (j['openings'] as num).toInt(),
+    (j['confirmed'] as num).toInt(),
+    (j['checkedIn'] as num).toInt(),
+    (j['selected'] as num).toInt(),
+    (j['onHold'] as num).toInt(),
+    (j['notSelected'] as num).toInt(),
+  );
+}
+
+class SelectedCandidate {
+  const SelectedCandidate(this.tokenNo, this.name, this.roleName, this.rating, this.note);
+
+  final int tokenNo;
+  final String name;
+  final String roleName;
+  final int? rating;
+  final String? note;
+
+  factory SelectedCandidate.fromJson(Map<String, dynamic> j) => SelectedCandidate(
+    (j['tokenNo'] as num).toInt(),
+    j['name'] as String,
+    j['roleName'] as String,
+    (j['rating'] as num?)?.toInt(),
+    j['note'] as String?,
+  );
+}
+
+/// Outcome labels shared by recruiter and seeker screens.
+String outcomeLabel(String? outcome) => switch (outcome) {
+  'SELECTED' => 'Selected',
+  'ON_HOLD' => 'On hold',
+  'NOT_SELECTED' => 'Not selected',
+  _ => 'No decision',
+};
 
 class Roster {
   const Roster(this.drive, this.enrollees);

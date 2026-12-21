@@ -26,10 +26,9 @@ void main() {
       auth.staffMustChangePassword = true;
       store = MemoryTokenStore();
       await pumpApp(tester, api: auth, store: store);
-      await tester.tap(find.text('Recruiter or admin? Sign in with password'));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.widgetWithText(TextFormField, 'Work email'), FakeAuthApi.staffEmail);
+      await tester.enterText(find.widgetWithText(TextFormField, 'Email'), FakeAuthApi.staffEmail);
       await tester.enterText(find.widgetWithText(TextFormField, 'Password'), FakeAuthApi.staffPassword);
+      await tester.ensureVisible(find.widgetWithText(FilledButton, 'Sign in'));
       await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
       await tester.pumpAndSettle();
     }
@@ -52,7 +51,7 @@ void main() {
     testWidgets('mismatch and short passwords are caught on the device', (tester) async {
       await signInWithTemporaryPassword(tester);
       await fill(tester, FakeAuthApi.staffPassword, 'short', 'short');
-      expect(find.text('Use at least 12 characters'), findsOneWidget);
+      expect(find.text('Use at least 10 characters'), findsOneWidget);
 
       await fill(tester, FakeAuthApi.staffPassword, 'a long enough phrase', 'a different phrase!!');
       expect(find.text("The passwords don't match"), findsOneWidget);

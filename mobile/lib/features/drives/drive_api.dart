@@ -44,6 +44,22 @@ abstract interface class RecruiterApi {
   Future<List<SlotInfo>> moveToSlot(String enrollmentId, String slotId);
   Future<List<Announcement>> announcements(String driveId);
   Future<Announcement> announce(String driveId, String body);
+
+  /// Drive day (D-73).
+  Future<Enrollee> checkIn(String enrollmentId, {required bool arrived});
+  Future<Enrollee> byToken(String driveId, int token);
+  Future<Enrollee> assess(
+    String enrollmentId, {
+    int? rating,
+    String? panelNote,
+    String? outcome,
+    String? outcomeNote,
+    bool clearRating = false,
+    bool clearOutcome = false,
+  });
+  Future<DriveResults> results(String driveId);
+  Future<DriveResults> publishResults(String driveId);
+  Future<List<int>> exportCsv(String driveId);
   Future<MessageThread> thread(String enrollmentId);
   Future<MessageThread> post(String enrollmentId, String body);
 }
@@ -183,7 +199,61 @@ class DioRecruiterApi implements RecruiterApi {
   @override
   Future<List<SlotInfo>> moveToSlot(String enrollmentId, String slotId) async =>
       _l(await _dio.put('$_base/enrollments/$enrollmentId/slot', data: {'slotId': slotId}), SlotInfo.fromJson);
+
+  @override
+  Future<Enrollee> checkIn(String id, {required bool arrived}) async =>
+      Enrollee.fromJson(_m(await _dio.put('$_base/enrollments/$id/check-in', data: {'arrived': arrived})));
+
+  @override
+  Future<Enrollee> byToken(String driveId, int token) async =>
+      Enrollee.fromJson(_m(await _dio.get('$_base/drives/$driveId/tokens/$token')));
+
+  @override
+  Future<Enrollee> assess(
+    String id, {
+    int? rating,
+    String? panelNote,
+    String? outcome,
+    String? outcomeNote,
+    bool clearRating = false,
+    bool clearOutcome = false,
+  }) async => Enrollee.fromJson(
+    _m(
+      await _dio.patch(
+        '$_base/enrollments/$id/assessment',
+        data: {
+          'rating': ?rating,
+          'panelNote': ?panelNote,
+          'outcome': ?outcome,
+          'outcomeNote': ?outcomeNote,
+          'clearRating': clearRating,
+          'clearOutcome': clearOutcome,
+        },
+      ),
+    ),
+  );
+
+  @override
+  Future<DriveResults> results(String driveId) async =>
+      DriveResults.fromJson(_m(await _dio.get('$_base/drives/$driveId/results')));
+
+  @override
+  Future<DriveResults> publishResults(String driveId) async =>
+      DriveResults.fromJson(_m(await _dio.post('$_base/drives/$driveId/results/publish')));
+
+  @override
+  Future<List<int>> exportCsv(String driveId) async {
+    final res = await _dio.get<List<int>>(
+      '$_base/drives/$driveId/export.csv',
+      options: Options(responseType: ResponseType.bytes),
+    );
+    return res.data!;
+  }
 }
+
+/// A published drive anyone can see, signed in or not (D-78).
+Future<Drive> fetchPublicDrive(Dio dio, String id) async =>
+    Drive.fromJson(_m(await dio.get('/api/v1/public/drives/$id')));
 
 class DioNotificationApi implements NotificationApi {
   DioNotificationApi(this._dio);
@@ -230,6 +300,14 @@ final recruiterDriveProvider = FutureProvider.autoDispose.family<Drive, String>(
 );
 final recruiterAnnouncementsProvider = FutureProvider.autoDispose.family<List<Announcement>, String>(
   (ref, id) => ref.watch(recruiterApiProvider).announcements(id),
+);
+
+final driveResultsProvider = FutureProvider.autoDispose.family<DriveResults, String>(
+  (ref, id) => ref.watch(recruiterApiProvider).results(id),
+);
+
+final publicDriveProvider = FutureProvider.autoDispose.family<Drive, String>(
+  (ref, id) => fetchPublicDrive(ref.watch(publicDioProvider), id),
 );
 
 final inboxProvider = FutureProvider.autoDispose<Inbox>((ref) => ref.watch(notificationApiProvider).inbox());

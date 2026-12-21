@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/widgets/async_view.dart';
 import '../drives/drive_api.dart';
+import '../drives/drive_info.dart';
 import '../drives/drive_models.dart';
 import '../drives/drive_widgets.dart';
 
@@ -59,6 +60,13 @@ class MyEnrollmentsView extends ConsumerWidget {
                                 icon: Icons.place_outlined,
                                 text: '${e.drive.venueName}, ${e.drive.venueCityName}',
                               ),
+                              if (e.result != null) ...[
+                                const SizedBox(height: 10),
+                                ResultCard(result: e.result!, note: e.resultNote, companyName: e.drive.companyName),
+                              ] else if (e.tokenNo != null && (e.status == 'CONFIRMED' || e.status == 'PENDING')) ...[
+                                const SizedBox(height: 10),
+                                TokenBadge(tokenNo: e.tokenNo!, checkedIn: e.checkedIn),
+                              ],
                               if (e.slot != null && (e.status == 'CONFIRMED' || e.status == 'PENDING')) ...[
                                 const SizedBox(height: 10),
                                 InterviewSlotCard(slot: e.slot!, pending: e.status == 'PENDING'),

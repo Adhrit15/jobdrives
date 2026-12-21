@@ -14,6 +14,45 @@ enum Role {
   String get homePath => '/$name';
 }
 
+/// Where a recruiter's company request stands (D-72).
+class Membership {
+  const Membership({
+    required this.status,
+    this.companyId,
+    this.companyName,
+    this.companyApproval,
+    this.companyActive = false,
+    this.companyAdmin = false,
+    this.jobTitle,
+  });
+
+  /// NONE (no company yet), PENDING (asked to join), ACTIVE, REJECTED or REMOVED.
+  final String status;
+  final String? companyId;
+  final String? companyName;
+
+  /// PENDING until the JobDrives team approves a newly registered company.
+  final String? companyApproval;
+  final bool companyActive;
+  final bool companyAdmin;
+  final String? jobTitle;
+
+  static const none = Membership(status: 'NONE');
+
+  /// May create and run drives.
+  bool get canRecruit => status == 'ACTIVE' && companyApproval == 'APPROVED' && companyActive;
+
+  factory Membership.fromJson(Map<String, dynamic> j) => Membership(
+    status: j['status'] as String? ?? 'NONE',
+    companyId: j['companyId'] as String?,
+    companyName: j['companyName'] as String?,
+    companyApproval: j['companyApproval'] as String?,
+    companyActive: j['companyActive'] as bool? ?? false,
+    companyAdmin: j['companyAdmin'] as bool? ?? false,
+    jobTitle: j['jobTitle'] as String?,
+  );
+}
+
 class AppUser {
   const AppUser({
     required this.id,
@@ -24,6 +63,9 @@ class AppUser {
     this.displayName,
     this.companyName,
     this.profileComplete = true,
+    this.membership,
+    this.hasPassword = true,
+    this.googleLinked = false,
   });
 
   final String id;
@@ -44,7 +86,17 @@ class AppUser {
   /// Always true for staff.
   final bool profileComplete;
 
+  /// Recruiters and admins: their company and whether they may recruit yet.
+  final Membership? membership;
+  final bool hasPassword;
+  final bool googleLinked;
+
   bool get isStaff => role != Role.seeker;
+
+  /// Recruiters (and the platform admin, for their own company) once their company approves them.
+  bool get canRecruit => membership?.canRecruit ?? false;
+
+  bool get isCompanyAdmin => canRecruit && (membership?.companyAdmin ?? false);
 
   factory AppUser.fromJson(Map<String, dynamic> json) => AppUser(
     id: json['id'] as String,
@@ -55,6 +107,9 @@ class AppUser {
     displayName: json['displayName'] as String?,
     companyName: json['companyName'] as String?,
     profileComplete: json['profileComplete'] as bool? ?? true,
+    membership: json['membership'] is Map ? Membership.fromJson(json['membership'] as Map<String, dynamic>) : null,
+    hasPassword: json['hasPassword'] as bool? ?? true,
+    googleLinked: json['googleLinked'] as bool? ?? false,
   );
 
   /// After the seeker saves their profile.
@@ -67,6 +122,9 @@ class AppUser {
     displayName: fullName,
     companyName: companyName,
     profileComplete: true,
+    membership: membership,
+    hasPassword: hasPassword,
+    googleLinked: googleLinked,
   );
 
   /// What to show as "signed in as".
@@ -88,25 +146,40 @@ class Session {
   );
 }
 
-/// The server's answer to "send me a code".
-class OtpChallenge {
-  const OtpChallenge({
-    required this.challengeId,
-    required this.channel,
-    required this.expiresInSeconds,
-    required this.destination,
-    this.demoCode,
-  });
+/// A 6-digit code we emailed: to confirm a new account's address, or to reset a password.
+class EmailCode {
+  const EmailCode({required this.challengeId, required this.email});
 
   final String challengeId;
-  final String channel; // SMS or EMAIL
-  final int expiresInSeconds;
+  final String email;
+}
 
-  /// What the candidate typed, shown back on the code screen.
-  final String destination;
+/// What the sign-in screen may offer, from GET /api/v1/public/config.
+class SiteConfig {
+  const SiteConfig({this.googleClientId, this.emailCodes = false, this.googleDrive = false});
 
-  /// Only sent by a server in demo mode (D-68), so testers can sign in without SMS or email.
-  final String? demoCode;
+  final String? googleClientId;
+  final bool emailCodes;
+  final bool googleDrive;
 
-  bool get isEmail => channel == 'EMAIL';
+  factory SiteConfig.fromJson(Map<String, dynamic> j) => SiteConfig(
+    googleClientId: j['googleClientId'] as String?,
+    emailCodes: j['emailCodes'] as bool? ?? false,
+    googleDrive: j['googleDrive'] as bool? ?? false,
+  );
+}
+
+/// The server's answer to sign-up: a session, or a code to confirm the email first.
+sealed class SignUpOutcome {
+  const SignUpOutcome();
+}
+
+class SignedUp extends SignUpOutcome {
+  const SignedUp(this.session);
+  final Session session;
+}
+
+class ConfirmEmail extends SignUpOutcome {
+  const ConfirmEmail(this.code);
+  final EmailCode code;
 }

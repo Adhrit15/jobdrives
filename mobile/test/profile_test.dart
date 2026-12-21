@@ -32,10 +32,9 @@ void main() {
   Future<void> signInNewSeeker(WidgetTester tester, {double textScale = 1.0}) async {
     auth.seekerProfileComplete = false;
     await pumpApp(tester, api: auth, store: store, profileApi: profiles, textScale: textScale);
-    await tester.enterText(find.byType(TextFormField), '9876543210');
-    await tapVisible(tester, find.widgetWithText(FilledButton, 'Send code'));
-    await tester.enterText(find.widgetWithText(TextField, '6-digit code'), FakeAuthApi.validCode);
-    await tapVisible(tester, find.text('Verify and sign in'));
+    await tester.enterText(find.widgetWithText(TextFormField, 'Email'), FakeAuthApi.seekerEmail);
+    await tester.enterText(find.widgetWithText(TextFormField, 'Password'), FakeAuthApi.password);
+    await tapVisible(tester, find.widgetWithText(FilledButton, 'Sign in'));
   }
 
   /// A returning seeker whose profile is already saved.
@@ -236,7 +235,7 @@ void main() {
 
       expect(profiles.deleted, isTrue);
       expect(store.token, isNull);
-      expect(find.text('Find and join job drives'), findsOneWidget);
+      expect(find.text('Every walk-in drive, one place'), findsOneWidget);
       expect(find.text('Your account has been deleted'), findsOneWidget);
     });
 

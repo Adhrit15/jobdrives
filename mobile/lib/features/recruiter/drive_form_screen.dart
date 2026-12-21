@@ -86,6 +86,12 @@ class _DriveFormScreenState extends ConsumerState<DriveFormScreen> {
   late final _venueName = TextEditingController(text: e?.venueName ?? '');
   late final _venueAddress = TextEditingController(text: e?.venueAddress ?? '');
   late final _cap = TextEditingController(text: e == null ? '' : '${e!.enrollmentCap}');
+  late final _bring = TextEditingController(
+    text: e?.whatToBring ?? 'Two copies of your CV, a photo ID, and your mark sheets.',
+  );
+  late final _process = TextEditingController(text: e?.selectionProcess ?? '');
+  late final _contact = TextEditingController(text: e?.contactNote ?? '');
+  late final _mapUrl = TextEditingController(text: e?.mapUrl ?? '');
   late String? _city = e?.venueCity;
   late DateTime? _date = e?.date;
   // A new drive runs 9 to 5 by default, with people asked to report half an hour early.
@@ -111,7 +117,18 @@ class _DriveFormScreenState extends ConsumerState<DriveFormScreen> {
 
   @override
   void dispose() {
-    for (final c in [_title, _description, _venueName, _venueAddress, _cap, _slotSize]) {
+    for (final c in [
+      _title,
+      _description,
+      _venueName,
+      _venueAddress,
+      _cap,
+      _slotSize,
+      _bring,
+      _process,
+      _contact,
+      _mapUrl,
+    ]) {
       c.dispose();
     }
     for (final r in _roles) {
@@ -138,6 +155,10 @@ class _DriveFormScreenState extends ConsumerState<DriveFormScreen> {
     'enrollmentCap': int.tryParse(_cap.text.trim()),
     'slotSize': int.tryParse(_slotSize.text.trim()),
     'approvalMode': _manual ? 'MANUAL' : 'AUTO',
+    'whatToBring': _bring.text.trim(),
+    'selectionProcess': _process.text.trim(),
+    'contactNote': _contact.text.trim(),
+    'mapUrl': _mapUrl.text.trim().isEmpty ? null : _mapUrl.text.trim(),
     'roles': [for (final r in _roles) r.toJson()],
     'faqs': [
       for (final f in _faqs)
@@ -403,6 +424,52 @@ class _DriveFormScreenState extends ConsumerState<DriveFormScreen> {
                   icon: const Icon(Icons.add),
                   label: const Text('Add another role'),
                 ),
+              _Section('For candidates'),
+              Text('What people ask most before a walk-in. All optional.', style: text.bodyMedium),
+              const SizedBox(height: 8),
+              TextFormField(
+                controller: _bring,
+                decoration: const InputDecoration(labelText: 'What to bring', alignLabelWithHint: true),
+                minLines: 1,
+                maxLines: 4,
+                maxLength: 1000,
+                forceErrorText: _err('whatToBring'),
+              ),
+              TextFormField(
+                controller: _process,
+                decoration: const InputDecoration(
+                  labelText: 'How selection works',
+                  hintText: 'e.g. Aptitude test, then technical interview, then HR. Results the same evening.',
+                  alignLabelWithHint: true,
+                ),
+                minLines: 2,
+                maxLines: 6,
+                maxLength: 1000,
+                forceErrorText: _err('selectionProcess'),
+              ),
+              TextFormField(
+                controller: _contact,
+                decoration: const InputDecoration(
+                  labelText: 'Help on the day',
+                  hintText: 'e.g. Ask for the HR desk at gate 2',
+                ),
+                maxLength: 300,
+                forceErrorText: _err('contactNote'),
+              ),
+              TextFormField(
+                controller: _mapUrl,
+                decoration: const InputDecoration(labelText: 'Map link', hintText: 'https://maps.app.goo.gl/...'),
+                keyboardType: TextInputType.url,
+                forceErrorText: _err('mapUrl'),
+                validator: (v) {
+                  final t = (v ?? '').trim();
+                  if (t.isEmpty) return null;
+                  final u = Uri.tryParse(t);
+                  return u != null && (u.scheme == 'https' || u.scheme == 'http') && u.host.isNotEmpty
+                      ? null
+                      : 'Paste a full link starting with https://';
+                },
+              ),
               _Section('Questions and answers'),
               Text('Shown to candidates before they enroll.', style: text.bodyMedium),
               const SizedBox(height: 8),

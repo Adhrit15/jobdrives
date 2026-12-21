@@ -6,10 +6,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/auth/auth_controller.dart';
 import '../../core/widgets/async_view.dart';
+import '../../core/widgets/brand.dart';
 import '../cv/cv_card.dart';
 import '../drives/drive_api.dart';
 import '../drives/drive_models.dart';
 import '../profile/profile_api.dart';
+import '../share/share_site.dart';
 import 'browse_view.dart';
 import 'my_enrollments_view.dart';
 import 'notifications_view.dart';
@@ -202,6 +204,35 @@ class ProfileTab extends ConsumerWidget {
         ),
         const SizedBox(height: 16),
         const CvCard(),
+        const SizedBox(height: 16),
+        Card(
+          child: Column(
+            children: [
+              ListTile(
+                leading: const Icon(Icons.password),
+                title: Text(user?.hasPassword ?? true ? 'Change password' : 'Set a password'),
+                onTap: () => context.push('/change-password'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.qr_code_2_rounded),
+                title: const Text('Share JobDrives with friends'),
+                onTap: () => showShareSite(context),
+              ),
+              ListTile(
+                leading: const Icon(Icons.privacy_tip_outlined),
+                title: const Text('Privacy notice'),
+                onTap: () => context.push('/privacy'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.gavel_outlined),
+                title: const Text('Terms of use'),
+                onTap: () => context.push('/terms'),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+        const Center(child: BuiltByCredit()),
       ],
     );
   }

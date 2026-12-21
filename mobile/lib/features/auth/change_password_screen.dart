@@ -10,7 +10,7 @@ import '../../core/widgets/form_page.dart';
 class ChangePasswordScreen extends ConsumerStatefulWidget {
   const ChangePasswordScreen({super.key});
 
-  static const minLength = 12;
+  static const minLength = 10;
 
   @override
   ConsumerState<ChangePasswordScreen> createState() => _ChangePasswordScreenState();
@@ -61,6 +61,8 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
   Widget build(BuildContext context) {
     final auth = ref.watch(authControllerProvider);
     final forced = auth is SignedIn && auth.user.mustChangePassword;
+    // Accounts made with Google have no password until they set one (D-71).
+    final first = auth is SignedIn && !auth.user.hasPassword;
     final text = Theme.of(context).textTheme;
 
     InputDecoration deco(String label, {String? helper}) => InputDecoration(
@@ -75,12 +77,14 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
     );
 
     return FormPage(
-      title: forced ? 'Set your password' : 'Change password',
+      title: forced || first ? 'Set your password' : 'Change password',
       showBack: !forced,
       children: [
         Text(
           forced
               ? 'You signed in with a temporary password. Choose your own password to continue.'
+              : first
+              ? 'Add a password to also sign in with your email, not only with Google.'
               : 'Other devices will be signed out.',
           style: text.bodyLarge,
         ),
@@ -91,15 +95,17 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                TextFormField(
-                  controller: _current,
-                  obscureText: _obscure,
-                  decoration: deco(forced ? 'Temporary password' : 'Current password'),
-                  autofillHints: const [AutofillHints.password],
-                  textInputAction: TextInputAction.next,
-                  validator: (v) => (v ?? '').isEmpty ? 'Enter your current password' : null,
-                ),
-                const SizedBox(height: 16),
+                if (!first) ...[
+                  TextFormField(
+                    controller: _current,
+                    obscureText: _obscure,
+                    decoration: deco(forced ? 'Temporary password' : 'Current password'),
+                    autofillHints: const [AutofillHints.password],
+                    textInputAction: TextInputAction.next,
+                    validator: (v) => (v ?? '').isEmpty ? 'Enter your current password' : null,
+                  ),
+                  const SizedBox(height: 16),
+                ],
                 TextFormField(
                   controller: _next,
                   obscureText: _obscure,

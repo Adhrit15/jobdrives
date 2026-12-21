@@ -1,7 +1,6 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
-import '../config/app_config.dart';
 import '../theme/app_theme.dart';
 
 /// The wordmark: "job" in white, "drives" in lime, and a lime square. Only used on charcoal.
@@ -14,7 +13,7 @@ class BrandMark extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = TextStyle(fontSize: size, fontWeight: FontWeight.w900, letterSpacing: -0.6, height: 1);
     return Semantics(
-      label: 'Job Drives',
+      label: 'JobDrives',
       excludeSemantics: true,
       // A logo: it keeps its size when the system text size changes, and shrinks if it has to.
       child: FittedBox(
@@ -90,77 +89,59 @@ class Eyebrow extends StatelessWidget {
   );
 }
 
-/// One published demo account (D-68).
-class DemoAccount {
-  const DemoAccount(this.role, this.email, [this.password]);
+/// The company behind JobDrives. Shown on every screen (D-79).
+const companyName = 'BhaskyITSolutions';
+const companyUrl = 'https://mybitsolutions.com/';
 
-  final String role;
-  final String email;
-  final String? password;
-}
+/// "Built by BhaskyITSolutions", linking to the company's website.
+class BuiltByCredit extends StatelessWidget {
+  const BuiltByCredit({super.key, this.onDark = false});
 
-const demoAdmin = DemoAccount('Admin', 'admin@demo.example', 'Demo-Admin-2026');
-const demoRecruiter = DemoAccount('Recruiter', 'recruiter@demo.example', 'Demo-Recruiter-2026');
-const demoSeeker = DemoAccount('Job seeker', 'seeker@demo.example');
-
-/// Shown only in the public demo build: the test accounts, each with a button that fills the form.
-class DemoAccountsCard extends StatelessWidget {
-  const DemoAccountsCard({super.key, required this.accounts, required this.onUse, this.note});
-
-  final List<DemoAccount> accounts;
-  final ValueChanged<DemoAccount> onUse;
-  final String? note;
+  final bool onDark;
 
   @override
   Widget build(BuildContext context) {
-    if (!AppConfig.demo) return const SizedBox.shrink();
-    final text = Theme.of(context).textTheme;
-    return Container(
-      decoration: BoxDecoration(
-        color: Brand.ink,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Brand.lime, width: 1.5),
-      ),
-      padding: const EdgeInsets.fromLTRB(16, 14, 8, 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Eyebrow('Demo accounts', onDark: true),
-          if (note != null) ...[
-            const SizedBox(height: 4),
-            Text(note!, style: text.bodySmall?.copyWith(color: Brand.onDarkMuted)),
-          ],
-          const SizedBox(height: 6),
-          for (final a in accounts)
-            Row(
+    final muted = onDark ? Brand.onDarkMuted : Theme.of(context).colorScheme.onSurfaceVariant;
+    final strong = onDark
+        ? Brand.lime
+        : (Theme.of(context).brightness == Brightness.light ? Brand.limeDeep : Brand.lime);
+    return Semantics(
+      link: true,
+      label: 'Built by $companyName. Opens their website.',
+      excludeSemantics: true,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(6),
+        onTap: () => launchUrl(Uri.parse(companyUrl), webOnlyWindowName: '_blank'),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          child: Text.rich(
+            TextSpan(
+              style: TextStyle(fontSize: 12, color: muted, letterSpacing: 0.2),
               children: [
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(a.role, style: text.titleSmall?.copyWith(color: Colors.white)),
-                        SelectableText(
-                          a.password == null ? a.email : '${a.email}  ·  ${a.password}',
-                          style: text.bodySmall?.copyWith(color: Brand.onDarkMuted, fontFamily: 'monospace'),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                TextButton(
-                  style: TextButton.styleFrom(foregroundColor: Brand.lime),
-                  onPressed: () {
-                    HapticFeedback.selectionClick();
-                    onUse(a);
-                  },
-                  child: Text('Use', semanticsLabel: 'Use the ${a.role.toLowerCase()} demo account'),
+                const TextSpan(text: 'Built by '),
+                TextSpan(
+                  text: companyName,
+                  style: TextStyle(fontWeight: FontWeight.w800, color: strong),
                 ),
               ],
             ),
-        ],
+          ),
+        ),
       ),
     );
   }
+}
+
+/// A slim footer with the credit, for the bottom of every screen.
+class CreditFooter extends StatelessWidget {
+  const CreditFooter({super.key});
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Theme.of(context).colorScheme.surfaceContainerLow,
+    child: SafeArea(
+      top: false,
+      child: SizedBox(height: 28, child: Center(child: BuiltByCredit())),
+    ),
+  );
 }

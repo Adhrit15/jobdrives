@@ -14,99 +14,49 @@ void main() {
     store = MemoryTokenStore();
   });
 
-  /// The code screen runs a resend countdown; let it finish so no timer outlives the test.
-  Future<void> drainTimers(WidgetTester tester) async {
-    await tester.pump(const Duration(seconds: 31));
+  const headline = 'Every walk-in drive, one place';
+
+  Finder field(String label) => find.widgetWithText(TextFormField, label);
+
+  Future<void> signIn(WidgetTester tester, String email, String password) async {
+    await tester.enterText(field('Email'), email);
+    await tester.enterText(field('Password'), password);
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Sign in'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
     await tester.pumpAndSettle();
   }
 
-  Future<void> enterCode(WidgetTester tester, String code) async {
-    await tester.enterText(find.widgetWithText(TextField, '6-digit code'), code);
-    await tester.tap(find.text('Verify and sign in'));
+  Future<void> openSignUp(WidgetTester tester) async {
+    await tester.ensureVisible(find.text('Create account').first);
+    await tester.tap(find.text('Create account').first);
     await tester.pumpAndSettle();
   }
 
-  group('seeker sign-in', () {
-    testWidgets('signed-out user lands on sign-in', (tester) async {
+  group('sign-in', () {
+    testWidgets('signed-out user lands on sign-in, with no demo accounts or codes', (tester) async {
       await pumpApp(tester, api: api, store: store);
-      expect(find.text('Find and join job drives'), findsOneWidget);
+      expect(find.text(headline), findsOneWidget);
+      expect(find.textContaining('demo', findRichText: true), findsNothing);
+      expect(find.textContaining('Built by', findRichText: true), findsWidgets);
     });
 
-    testWidgets('invalid number is caught before calling the server', (tester) async {
+    testWidgets('a bad email is caught before calling the server', (tester) async {
       await pumpApp(tester, api: api, store: store);
-      await tester.enterText(find.byType(TextFormField), '12345');
-      await tester.tap(find.text('Send code'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Enter a valid 10-digit mobile number'), findsOneWidget);
-      expect(api.otpRequests, isEmpty);
+      await signIn(tester, 'not-an-email', 'whatever');
+      expect(find.text('Enter a valid email address'), findsOneWidget);
     });
 
-    testWidgets('phone, code, then seeker home; refresh token saved', (tester) async {
+    testWidgets('seeker lands on drives; refresh token saved', (tester) async {
       await pumpApp(tester, api: api, store: store);
-      await tester.enterText(find.byType(TextFormField), '98765 43210');
-      await tester.tap(find.text('Send code'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Check your mobile number'), findsOneWidget);
-      expect(find.textContaining('98765 43210'), findsOneWidget);
-
-      await enterCode(tester, FakeAuthApi.validCode);
+      await signIn(tester, FakeAuthApi.seekerEmail, FakeAuthApi.password);
 
       expect(find.text('Job drives'), findsOneWidget);
-      await tester.tap(find.text('Profile'));
-      await tester.pumpAndSettle();
-      expect(find.text('Signed in as +919876543210'), findsOneWidget);
       expect(store.token, 'seeker-refresh');
     });
 
-    testWidgets('wrong code shows the server message and stays on the code screen', (tester) async {
-      await pumpApp(tester, api: api, store: store);
-      await tester.enterText(find.byType(TextFormField), 'ravi@college.edu');
-      await tester.tap(find.text('Send code'));
-      await tester.pumpAndSettle();
-      expect(find.text('Check your email'), findsOneWidget);
-
-      await enterCode(tester, '000000');
-
-      expect(find.textContaining('That code is wrong'), findsOneWidget);
-      expect(find.text('Check your email'), findsOneWidget);
-      expect(store.token, isNull);
-      await drainTimers(tester);
-    });
-
-    testWidgets('resend is disabled for 30 seconds, then sends a new code', (tester) async {
-      await pumpApp(tester, api: api, store: store);
-      await tester.enterText(find.byType(TextFormField), '9876543210');
-      await tester.tap(find.text('Send code'));
-      await tester.pumpAndSettle();
-
-      final resend = find.widgetWithText(OutlinedButton, 'Resend code in 30s');
-      expect(tester.widget<OutlinedButton>(resend).onPressed, isNull);
-
-      await tester.pump(const Duration(seconds: 30));
-      await tester.tap(find.widgetWithText(OutlinedButton, 'Resend code'));
-      await tester.pumpAndSettle();
-
-      expect(api.otpRequests, hasLength(2));
-      expect(find.text('We sent a new code.'), findsOneWidget);
-      await drainTimers(tester);
-    });
-  });
-
-  group('staff sign-in', () {
-    Future<void> openStaffSignIn(WidgetTester tester) async {
-      await tester.tap(find.text('Recruiter or admin? Sign in with password'));
-      await tester.pumpAndSettle();
-    }
-
     testWidgets('recruiter lands on recruiter home', (tester) async {
       await pumpApp(tester, api: api, store: store);
-      await openStaffSignIn(tester);
-      await tester.enterText(find.widgetWithText(TextFormField, 'Work email'), FakeAuthApi.staffEmail);
-      await tester.enterText(find.widgetWithText(TextFormField, 'Password'), FakeAuthApi.staffPassword);
-      await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
-      await tester.pumpAndSettle();
+      await signIn(tester, FakeAuthApi.staffEmail, FakeAuthApi.password);
 
       expect(find.text('My drives'), findsOneWidget);
       expect(store.token, 'staff-refresh');
@@ -115,24 +65,107 @@ void main() {
     testWidgets('admin lands on admin home', (tester) async {
       api.staffRole = Role.admin;
       await pumpApp(tester, api: api, store: store);
-      await openStaffSignIn(tester);
-      await tester.enterText(find.widgetWithText(TextFormField, 'Work email'), FakeAuthApi.staffEmail);
-      await tester.enterText(find.widgetWithText(TextFormField, 'Password'), FakeAuthApi.staffPassword);
-      await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
-      await tester.pumpAndSettle();
+      await signIn(tester, FakeAuthApi.staffEmail, FakeAuthApi.password);
 
       expect(find.text('Companies'), findsWidgets);
     });
 
     testWidgets('wrong password shows an error', (tester) async {
       await pumpApp(tester, api: api, store: store);
-      await openStaffSignIn(tester);
-      await tester.enterText(find.widgetWithText(TextFormField, 'Work email'), FakeAuthApi.staffEmail);
-      await tester.enterText(find.widgetWithText(TextFormField, 'Password'), 'wrong');
-      await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
-      await tester.pumpAndSettle();
+      await signIn(tester, FakeAuthApi.staffEmail, 'wrong-password');
 
       expect(find.text('Wrong email or password.'), findsOneWidget);
+      expect(store.token, isNull);
+    });
+
+    testWidgets('forgot password: code, new password, signed in', (tester) async {
+      await pumpApp(tester, api: api, store: store);
+      await tester.enterText(field('Email'), FakeAuthApi.seekerEmail);
+      await tester.ensureVisible(find.text('Forgot password?'));
+      await tester.tap(find.text('Forgot password?'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Send code'));
+      await tester.pumpAndSettle();
+      expect(api.resetRequests, [FakeAuthApi.seekerEmail]);
+
+      await tester.enterText(field('6-digit code'), FakeAuthApi.validCode);
+      await tester.enterText(field('New password'), 'a-brand-new-pass');
+      await tester.tap(find.text('Set password and sign in'));
+      await tester.pumpAndSettle();
+
+      expect(api.passwordChanges, ['a-brand-new-pass']);
+      expect(find.text('Job drives'), findsOneWidget);
+    });
+  });
+
+  group('create account', () {
+    testWidgets('a job seeker signs up and goes to profile set-up', (tester) async {
+      await pumpApp(tester, api: api, store: store);
+      await openSignUp(tester);
+      await tester.enterText(field('Your name'), 'Ravi Kumar');
+      await tester.enterText(field('Email'), 'new@college.test');
+      await tester.enterText(field('Password'), 'long-enough-pass');
+      await tester.ensureVisible(find.widgetWithText(FilledButton, 'Create account'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Create account'));
+      await tester.pumpAndSettle();
+
+      expect(api.signUps, ['SEEKER:new@college.test']);
+      expect(find.textContaining('profile', findRichText: true), findsWidgets);
+    });
+
+    testWidgets('a short password is refused on the spot', (tester) async {
+      await pumpApp(tester, api: api, store: store);
+      await openSignUp(tester);
+      await tester.enterText(field('Your name'), 'Ravi Kumar');
+      await tester.enterText(field('Email'), 'new@college.test');
+      await tester.enterText(field('Password'), 'short');
+      await tester.ensureVisible(find.widgetWithText(FilledButton, 'Create account'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Create account'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Use at least 10 characters'), findsOneWidget);
+      expect(api.signUps, isEmpty);
+    });
+
+    testWidgets('with email codes on, the address is confirmed first', (tester) async {
+      api.emailCodes = true;
+      await pumpApp(tester, api: api, store: store);
+      await openSignUp(tester);
+      await tester.enterText(field('Your name'), 'Ravi Kumar');
+      await tester.enterText(field('Email'), 'new@college.test');
+      await tester.enterText(field('Password'), 'long-enough-pass');
+      await tester.ensureVisible(find.widgetWithText(FilledButton, 'Create account'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Create account'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Check your inbox'), findsOneWidget);
+      await tester.enterText(field('6-digit code'), '000000');
+      await tester.tap(find.widgetWithText(FilledButton, 'Confirm'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('That code is wrong'), findsOneWidget);
+
+      await tester.enterText(field('6-digit code'), FakeAuthApi.validCode);
+      await tester.tap(find.widgetWithText(FilledButton, 'Confirm'));
+      await tester.pump(const Duration(seconds: 31));
+      await tester.pumpAndSettle();
+      expect(store.token, 'seeker-refresh');
+    });
+
+    testWidgets('a recruiter signs up and is asked for their company', (tester) async {
+      await pumpApp(tester, api: api, store: store, overrides: [companyApiOverride()]);
+      await openSignUp(tester);
+      await tester.tap(find.text('Hire for my company'));
+      await tester.pumpAndSettle();
+      await tester.enterText(field('Your name'), 'Tanuja');
+      await tester.enterText(field('Email'), 'tanuja@company.test');
+      await tester.enterText(field('Password'), 'long-enough-pass');
+      await tester.ensureVisible(find.widgetWithText(FilledButton, 'Create account'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Create account'));
+      await tester.pumpAndSettle();
+
+      expect(api.signUps, ['RECRUITER:tanuja@company.test']);
+      expect(find.text('Which company do you recruit for?'), findsOneWidget);
     });
   });
 
@@ -150,44 +183,34 @@ void main() {
       store.token = 'dead';
       await pumpApp(tester, api: api, store: store);
 
-      expect(find.text('Find and join job drives'), findsOneWidget);
+      expect(find.text(headline), findsOneWidget);
       expect(store.token, isNull);
     });
 
     testWidgets('sign out clears the token and tells the server', (tester) async {
       store.token = 'saved';
       api.refreshable['saved'] = sessionFor(Role.recruiter, email: 'r@x.test', refresh: 'rotated');
-      await pumpApp(tester, api: api, store: store);
+      await pumpApp(tester, api: api, store: store, size: const Size(1024, 800));
 
-      await tester.tap(find.byTooltip('Sign out'));
+      await tester.tap(find.byTooltip('More'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sign out'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Find and join job drives'), findsOneWidget);
+      expect(find.text(headline), findsOneWidget);
       expect(store.token, isNull);
       expect(api.loggedOut, ['rotated']);
     });
   });
 
   group('accessibility at 360dp and 200% text', () {
-    testWidgets('sign-in and code screens fit without overflow', (tester) async {
+    testWidgets('sign-in and create-account fit without overflow', (tester) async {
       await pumpApp(tester, api: api, store: store, textScale: 2.0);
       expect(tester.takeException(), isNull);
-      expect(tester.getSize(find.widgetWithText(FilledButton, 'Send code')).height, greaterThanOrEqualTo(48));
+      expect(tester.getSize(find.widgetWithText(FilledButton, 'Sign in')).height, greaterThanOrEqualTo(48));
 
-      await tester.enterText(find.byType(TextFormField), '9876543210');
-      await tester.ensureVisible(find.text('Send code'));
-      await tester.tap(find.text('Send code'));
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-      expect(find.text('Check your mobile number'), findsOneWidget);
-      await drainTimers(tester);
-    });
-
-    testWidgets('staff sign-in fits without overflow', (tester) async {
-      await pumpApp(tester, api: api, store: store, textScale: 2.0);
-      await tester.ensureVisible(find.text('Recruiter or admin? Sign in with password'));
-      await tester.tap(find.text('Recruiter or admin? Sign in with password'));
-      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Create account').first);
+      await openSignUp(tester);
       expect(tester.takeException(), isNull);
       expect(find.byTooltip('Show password'), findsOneWidget);
     });

@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/auth/auth_controller.dart';
+import '../../core/widgets/brand.dart';
+import '../share/share_site.dart';
 import 'audit_tab.dart';
 import 'companies_tab.dart';
 import 'recruiters_tab.dart';
@@ -30,6 +32,18 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
       appBar: AppBar(
         title: Text(_titles[_tab]),
         actions: [
+          if (ref.watch(authControllerProvider) case SignedIn(:final user) when user.canRecruit)
+            TextButton.icon(
+              style: TextButton.styleFrom(foregroundColor: Colors.white),
+              onPressed: () => context.go('/recruiter'),
+              icon: const Icon(Icons.event_note_rounded),
+              label: Text(user.companyName == null ? 'My drives' : '${user.companyName} drives'),
+            ),
+          IconButton(
+            tooltip: 'Share JobDrives',
+            icon: const Icon(Icons.qr_code_2_rounded),
+            onPressed: () => showShareSite(context),
+          ),
           PopupMenuButton<String>(
             tooltip: 'Account',
             icon: const Icon(Icons.account_circle),
@@ -61,7 +75,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
             )
           : body,
       bottomNavigationBar: wide
-          ? null
+          ? const CreditFooter()
           : NavigationBar(
               selectedIndex: _tab,
               onDestinationSelected: (i) => setState(() => _tab = i),

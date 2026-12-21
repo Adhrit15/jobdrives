@@ -51,8 +51,9 @@ void main() {
 
     test('signed-out users only see sign-in pages', () {
       expect(authRedirect(const SignedOut(), '/admin'), '/sign-in');
-      expect(authRedirect(const SignedOut(), '/staff-sign-in'), isNull);
-      expect(authRedirect(const SignedOut(), '/sign-in/verify'), isNull);
+      expect(authRedirect(const SignedOut(), '/sign-up'), isNull);
+      expect(authRedirect(const SignedOut(), '/forgot-password'), isNull);
+      expect(authRedirect(const SignedOut(), '/staff-sign-in'), '/sign-in');
     });
 
     test('each role is kept in its own area', () {

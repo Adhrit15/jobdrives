@@ -4,9 +4,14 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/admin/admin_home_screen.dart';
 import '../../features/auth/change_password_screen.dart';
+import '../../features/auth/forgot_password_screen.dart';
 import '../../features/auth/sign_in_screen.dart';
-import '../../features/auth/staff_sign_in_screen.dart';
-import '../../features/auth/verify_otp_screen.dart';
+import '../../features/auth/verify_email_screen.dart';
+import '../../features/company/company_screen.dart';
+import '../../features/company/company_setup_screen.dart';
+import '../../features/legal/legal_screens.dart';
+import '../../features/recruiter/cv_bank_screen.dart';
+import '../../features/seeker/public_drive_screen.dart';
 import '../../features/cv/cv_card.dart';
 import '../../features/drives/thread_screen.dart';
 import '../../features/home/home_screen.dart';
@@ -18,27 +23,54 @@ import '../../features/recruiter/recruiter_home_screen.dart';
 import '../../features/seeker/drive_detail_screen.dart';
 import '../../features/seeker/notifications_view.dart';
 import '../../features/seeker/seeker_shell.dart';
-import '../widgets/brand.dart';
 import '../auth/auth_controller.dart';
 import '../auth/session.dart';
 
-const _publicPaths = {'/sign-in', '/sign-in/verify', '/staff-sign-in'};
+const _signedOutPaths = {'/sign-in', '/sign-up', '/verify-email', '/forgot-password'};
 
-/// Pure redirect rules, so they can be tested without widgets.
+/// Readable by anyone, signed in or not.
+bool _openToAll(String location) => location == '/privacy' || location == '/terms' || location.startsWith('/drive/');
+
+/// A drive a signed-out visitor opened from a shared link; they land on it after signing in.
+String? returnToDrive;
+
+/// Redirect rules, kept free of widgets so they can be tested.
 String? authRedirect(AuthState auth, String location) {
   switch (auth) {
     case AuthRestoring():
       return location == '/splash' ? null : '/splash';
     case SignedOut():
-      return _publicPaths.contains(location) ? null : '/sign-in';
+      return _signedOutPaths.contains(location) || _openToAll(location) ? null : '/sign-in';
     case SignedIn(:final user):
       // A temporary password must be replaced before anything else.
       if (user.mustChangePassword) return location == '/change-password' ? null : '/change-password';
-      if (location == '/change-password' && user.isStaff) return null;
+      if (location == '/change-password') return null;
+      if (location == '/privacy' || location == '/terms') return null;
+      // A shared drive link opens the drive in the seeker's own area.
+      if (location.startsWith('/drive/')) {
+        return user.isStaff ? null : '${user.role.homePath}/drives/${location.substring('/drive/'.length)}';
+      }
       // Seekers set up their profile before anything else; eligibility needs it.
       if (!user.isStaff) {
         if (!user.profileComplete) return location == '/onboarding' ? null : '/onboarding';
         if (location == '/onboarding') return user.role.homePath;
+        final pending = returnToDrive;
+        if (pending != null && location == user.role.homePath) {
+          returnToDrive = null;
+          return '${user.role.homePath}/drives/$pending';
+        }
+      }
+      // Recruiters join or register a company, and are approved, before anything else (D-72).
+      if (user.role == Role.recruiter) {
+        if (!user.canRecruit) return location == '/recruiter/setup' ? null : '/recruiter/setup';
+        if (location == '/recruiter/setup') return '/recruiter';
+      }
+      // The platform admin may also run their own company's drives.
+      if (user.role == Role.admin &&
+          user.canRecruit &&
+          location.startsWith('/recruiter') &&
+          location != '/recruiter/setup') {
+        return null;
       }
       final home = user.role.homePath;
       // Each role may only see its own area.
@@ -58,15 +90,21 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(path: '/splash', builder: (_, _) => const SplashScreen()),
       GoRoute(path: '/sign-in', builder: (_, _) => const SignInScreen()),
+      GoRoute(path: '/sign-up', builder: (_, _) => const SignInScreen(startWithSignUp: true)),
       GoRoute(
-        path: '/sign-in/verify',
-        redirect: (_, state) => state.extra is OtpChallenge ? null : '/sign-in',
-        builder: (_, state) => VerifyOtpScreen(challenge: state.extra! as OtpChallenge),
+        path: '/verify-email',
+        redirect: (_, state) => state.extra is EmailCode ? null : '/sign-in',
+        builder: (_, state) => VerifyEmailScreen(code: state.extra! as EmailCode),
       ),
       GoRoute(
-        path: '/staff-sign-in',
-        builder: (_, state) =>
-            StaffSignInScreen(prefill: state.extra is DemoAccount ? state.extra! as DemoAccount : null),
+        path: '/forgot-password',
+        builder: (_, state) => ForgotPasswordScreen(email: state.extra is String ? state.extra! as String : ''),
+      ),
+      GoRoute(path: '/privacy', builder: (_, _) => const LegalScreen.privacy()),
+      GoRoute(path: '/terms', builder: (_, _) => const LegalScreen.terms()),
+      GoRoute(
+        path: '/drive/:id',
+        builder: (_, s) => PublicDriveScreen(driveId: s.pathParameters['id']!),
       ),
       GoRoute(path: '/change-password', builder: (_, _) => const ChangePasswordScreen()),
       GoRoute(path: '/onboarding', builder: (_, _) => const OnboardingScreen()),
@@ -101,6 +139,12 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (_, s) => ThreadScreen(enrollmentId: s.pathParameters['id']!, asRecruiter: true),
           ),
           GoRoute(path: 'alerts', builder: (_, _) => const NotificationsScreen()),
+          GoRoute(path: 'setup', builder: (_, _) => const CompanySetupScreen()),
+          GoRoute(
+            path: 'company',
+            builder: (_, s) => CompanyScreen(driveResult: s.uri.queryParameters['drive']),
+          ),
+          GoRoute(path: 'cv-bank', builder: (_, _) => const CvBankScreen()),
         ],
       ),
     ],

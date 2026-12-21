@@ -15,6 +15,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'fake_drives.dart';
 
+export 'fake_company.dart';
 export 'fake_drives.dart';
 
 /// Builds the error the real API returns (RFC 7807 with a `code`).
@@ -41,6 +42,16 @@ DioException apiFieldError(Map<String, String> errors) {
   );
 }
 
+/// A recruiter approved by their company: may run drives.
+const activeMembership = Membership(
+  status: 'ACTIVE',
+  companyId: 'c1',
+  companyName: 'Wipro',
+  companyApproval: 'APPROVED',
+  companyActive: true,
+  companyAdmin: true,
+);
+
 Session sessionFor(
   Role role, {
   String? phone,
@@ -48,6 +59,8 @@ Session sessionFor(
   String refresh = 'refresh-1',
   bool mustChangePassword = false,
   bool profileComplete = true,
+  Membership? membership,
+  bool hasPassword = true,
 }) => Session(
   accessToken: 'access-${role.name}',
   refreshToken: refresh,
@@ -60,22 +73,36 @@ Session sessionFor(
     displayName: role == Role.recruiter ? 'Priya Sharma' : (profileComplete ? 'Ravi Kumar' : null),
     companyName: role == Role.recruiter ? 'Wipro' : null,
     profileComplete: role != Role.seeker || profileComplete,
+    membership: membership ?? (role == Role.recruiter ? activeMembership : null),
+    hasPassword: hasPassword,
   ),
 );
 
 /// In-memory stand-in for the backend's /api/v1/auth endpoints.
 class FakeAuthApi implements AuthApi {
   static const validCode = '123456';
+  static const seekerEmail = 'ravi@college.test';
   static const staffEmail = 'recruiter@wipro.test';
-  static const staffPassword = 'correct-horse-battery';
+  static const password = 'correct-horse-battery';
+  static const staffPassword = password;
 
-  final List<String> otpRequests = [];
+  final List<String> signUps = [];
   final List<String> loggedOut = [];
+  final List<String> resetRequests = [];
   int refreshCalls = 0;
   Role staffRole = Role.recruiter;
 
+  /// When true, sign-up asks for an emailed code first (SMTP configured).
+  bool emailCodes = false;
+
+  /// What GET /public/config says; a client id turns on the Google button (web only).
+  SiteConfig siteConfig = const SiteConfig();
+
   /// A seeker signing in for the first time has no profile yet.
   bool seekerProfileComplete = true;
+
+  /// The recruiter's company state after signing in.
+  Membership? recruiterMembership;
 
   /// Staff login returns a session that must change its temporary password.
   bool staffMustChangePassword = false;
@@ -84,37 +111,73 @@ class FakeAuthApi implements AuthApi {
   /// Refresh token -> session it renews to. Unknown tokens get a 401.
   final Map<String, Session> refreshable = {};
 
+  Session _seeker() =>
+      sessionFor(Role.seeker, email: seekerEmail, refresh: 'seeker-refresh', profileComplete: seekerProfileComplete);
+
+  Session _staff() => sessionFor(
+    staffRole,
+    email: staffEmail,
+    refresh: 'staff-refresh',
+    mustChangePassword: staffMustChangePassword,
+    membership: recruiterMembership,
+  );
+
   @override
-  Future<OtpChallenge> requestOtp(String destination) async {
-    otpRequests.add(destination);
-    return OtpChallenge(
-      challengeId: 'c-${otpRequests.length}',
-      channel: destination.contains('@') ? 'EMAIL' : 'SMS',
-      expiresInSeconds: 300,
-      destination: destination.trim(),
-    );
+  Future<SiteConfig> config() async => siteConfig;
+
+  @override
+  Future<SignUpOutcome> signUp({
+    required String accountType,
+    required String name,
+    required String email,
+    required String password,
+  }) async {
+    signUps.add('$accountType:$email');
+    if (emailCodes) return ConfirmEmail(EmailCode(challengeId: 'verify-1', email: email));
+    if (accountType == 'RECRUITER') {
+      staffRole = Role.recruiter;
+      recruiterMembership ??= Membership.none;
+      return SignedUp(_staff());
+    }
+    seekerProfileComplete = false;
+    return SignedUp(_seeker());
   }
 
   @override
-  Future<Session> verifyOtp(String challengeId, String code) async {
+  Future<Session> verifyEmail(String challengeId, String code) async {
     if (code != validCode) {
       throw apiError(400, 'OTP_INVALID', 'That code is wrong or has expired. Check it, or ask for a new code.');
     }
-    return sessionFor(
-      Role.seeker,
-      phone: '+919876543210',
-      refresh: 'seeker-refresh',
-      profileComplete: seekerProfileComplete,
-    );
+    seekerProfileComplete = false;
+    return _seeker();
   }
 
   @override
-  Future<Session> staffLogin(String email, String password) async {
-    if (email != staffEmail || password != staffPassword) {
-      throw apiError(401, 'LOGIN_FAILED', 'Wrong email or password.');
-    }
-    return sessionFor(staffRole, email: email, refresh: 'staff-refresh', mustChangePassword: staffMustChangePassword);
+  Future<EmailCode> resendVerification(String email) async => EmailCode(challengeId: 'verify-2', email: email);
+
+  @override
+  Future<Session> login(String email, String password) async {
+    if (password != FakeAuthApi.password) throw apiError(401, 'LOGIN_FAILED', 'Wrong email or password.');
+    if (email == seekerEmail) return _seeker();
+    if (email == staffEmail) return _staff();
+    throw apiError(401, 'LOGIN_FAILED', 'Wrong email or password.');
   }
+
+  @override
+  Future<EmailCode> forgotPassword(String email) async {
+    resetRequests.add(email);
+    return EmailCode(challengeId: 'reset-1', email: email);
+  }
+
+  @override
+  Future<Session> resetPassword(String challengeId, String code, String newPassword) async {
+    if (code != validCode) throw apiError(400, 'OTP_INVALID', 'That code is wrong or has expired.');
+    passwordChanges.add(newPassword);
+    return _seeker();
+  }
+
+  @override
+  Future<Session> google(String idToken, {String? accountType}) async => _seeker();
 
   @override
   Future<Session> refresh(String refreshToken) async {
@@ -129,7 +192,7 @@ class FakeAuthApi implements AuthApi {
 
   @override
   Future<Session> changePassword(String accessToken, String currentPassword, String newPassword) async {
-    if (currentPassword != staffPassword) {
+    if (currentPassword != password) {
       throw apiError(400, 'CURRENT_PASSWORD_WRONG', 'Your current password is wrong.');
     }
     passwordChanges.add(newPassword);
@@ -229,6 +292,22 @@ class FakeAdminApi implements AdminApi {
     final c = companyList[i];
     companyList[i] = Company(id: c.id, name: c.name, slug: c.slug, active: active, recruiterCount: c.recruiterCount);
     return companyList[i];
+  }
+
+  @override
+  Future<List<Company>> decideCompany(String id, {required bool approve}) async {
+    final i = companyList.indexWhere((c) => c.id == id);
+    final c = companyList[i];
+    companyList[i] = Company(
+      id: c.id,
+      name: c.name,
+      slug: c.slug,
+      active: c.active,
+      recruiterCount: c.recruiterCount,
+      approval: approve ? 'APPROVED' : 'REJECTED',
+      website: c.website,
+    );
+    return List.of(companyList);
   }
 
   @override
