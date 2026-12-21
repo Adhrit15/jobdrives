@@ -158,8 +158,6 @@ class _BodyState extends ConsumerState<_Body> {
           const IconLine(icon: Icons.how_to_reg_outlined, text: 'The recruiter reviews each enrollment'),
         const SizedBox(height: 12),
         SlotsBar(drive: d),
-        const SizedBox(height: 12),
-        DriveInfoSections(drive: d),
         if (me != null) ...[
           const SizedBox(height: 16),
           if (me.result != null) ResultCard(result: me.result!, note: me.resultNote, companyName: d.companyName),
@@ -171,6 +169,8 @@ class _BodyState extends ConsumerState<_Body> {
           ),
           _Announcements(driveId: d.id),
         ],
+        const SizedBox(height: 12),
+        DriveInfoSections(drive: d),
         const SectionTitle('About the drive'),
         Text(d.description, style: text.bodyLarge),
         const SectionTitle('Roles'),

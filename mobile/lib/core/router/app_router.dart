@@ -34,6 +34,9 @@ bool _openToAll(String location) => location == '/privacy' || location == '/term
 /// A drive a signed-out visitor opened from a shared link; they land on it after signing in.
 String? returnToDrive;
 
+/// The address the app was opened at, kept while the saved session is restored.
+String? pendingDeepLink;
+
 /// Redirect rules, kept free of widgets so they can be tested.
 String? authRedirect(AuthState auth, String location) {
   switch (auth) {
@@ -86,7 +89,22 @@ final routerProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     initialLocation: '/splash',
     refreshListenable: refresh,
-    redirect: (context, state) => authRedirect(refresh.value, state.matchedLocation),
+    redirect: (context, state) {
+      final auth = refresh.value;
+      final location = state.matchedLocation;
+      // A link opened from outside (a shared drive's QR code, Google Drive's return) arrives while the
+      // session is still being restored; keep it, and go there once we know who is signed in.
+      if (auth is AuthRestoring) {
+        if (location != '/splash') pendingDeepLink = state.uri.toString();
+        return authRedirect(auth, location);
+      }
+      final pending = pendingDeepLink;
+      if (location == '/splash' && pending != null) {
+        pendingDeepLink = null;
+        return pending;
+      }
+      return authRedirect(auth, location);
+    },
     routes: [
       GoRoute(path: '/splash', builder: (_, _) => const SplashScreen()),
       GoRoute(path: '/sign-in', builder: (_, _) => const SignInScreen()),

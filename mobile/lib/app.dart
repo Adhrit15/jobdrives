@@ -10,7 +10,7 @@ class JobDriveApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return MaterialApp.router(
-      title: 'Job Drives',
+      title: 'JobDrives by BhaskyITSolutions',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),

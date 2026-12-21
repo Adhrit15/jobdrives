@@ -3,6 +3,7 @@ import 'package:jobdrive/core/auth/auth_controller.dart';
 import 'package:jobdrive/core/auth/session.dart';
 import 'package:jobdrive/core/auth/token_store.dart';
 import 'package:jobdrive/core/router/app_router.dart';
+import 'package:jobdrive/features/drives/drive_api.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
@@ -56,6 +57,23 @@ void main() {
       final admin = sessionFor(Role.admin, membership: activeMembership);
       expect(authRedirect(SignedIn(admin), '/recruiter'), isNull);
       expect(authRedirect(SignedIn(sessionFor(Role.admin)), '/recruiter'), '/admin');
+    });
+  });
+
+  group('shared links', () {
+    testWidgets('a drive link opened at start-up shows that drive, even before sign-in', (tester) async {
+      tester.binding.platformDispatcher.defaultRouteNameTestValue = '/drive/d1';
+      addTearDown(tester.binding.platformDispatcher.clearDefaultRouteNameTestValue);
+      await pumpApp(
+        tester,
+        api: api,
+        store: store,
+        overrides: [publicDriveProvider.overrideWith((ref, id) async => sampleDrive(id: id))],
+        size: const Size(1024, 900),
+      );
+
+      expect(find.text(sampleDrive().title), findsOneWidget);
+      expect(find.text('Create account to enroll'), findsOneWidget);
     });
   });
 
