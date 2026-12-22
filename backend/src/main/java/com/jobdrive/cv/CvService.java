@@ -148,7 +148,11 @@ public class CvService {
 		skills.eraseFor(seekerId);
 	}
 
-	/** Nightly: CVs past their retention date are deleted with their text (D-21). */
+	/**
+	 * CVs past their retention date are deleted with their text (D-21). Nightly, and also soon after
+	 * start-up: a free server that sleeps at night would never reach the nightly time.
+	 */
+	@Scheduled(initialDelayString = "4m", fixedDelayString = "12h")
 	@Scheduled(cron = "${jobdrive.cv.retention-cron}")
 	@Transactional
 	public int purgeExpired() {
