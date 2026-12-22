@@ -64,6 +64,17 @@ Both use one OAuth client from Google Cloud. Use the company's Google account.
 
 The sign-in page now shows **Continue with Google**. A company admin can connect the company's Drive under **Company and team → Connect Google Drive**: Google asks once, and the "JobDrives CVs - BhaskyITSolutions" folder appears in that Drive. From then on, every applicant's CV is copied there.
 
+### Keep all CV files in Google Drive (optional, recommended on free hosting)
+
+This moves CV files out of the small Neon database (0.5 GB) into a Google account's 15 GB.
+
+1. Create a new Google account used only for this. CVs can't be switched to another account later.
+2. Make sure the consent screen's status is **In production** (step 3 above). In *Testing*, Google ends the connection after 7 days.
+3. Sign in to JobDrives as Adhrit, open **Storage** in the admin console, click **Connect Google Drive** and choose the new account.
+4. Existing CVs move by themselves, about 20 a minute. The page shows how many are left.
+
+Never delete the "JobDrives CV storage" folder or its files: they are the only copies. If the page shows a problem, click **Reconnect** and choose the same account. Neon may take a while to show the freed space.
+
 ## 5. Email codes (optional, recommended)
 
 Without email, people sign up and are signed in at once, but **Forgot password** can't work and email addresses aren't confirmed. To turn codes on with Brevo's free plan (about 300 emails a day):

@@ -1,25 +1,17 @@
 package com.jobdrive.gdrive;
 
 import java.nio.charset.StandardCharsets;
-import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
-import java.security.SecureRandom;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.Base64;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-
-import javax.crypto.Cipher;
-import javax.crypto.Mac;
-import javax.crypto.spec.GCMParameterSpec;
-import javax.crypto.spec.SecretKeySpec;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -50,17 +42,18 @@ public class DriveConnectorService {
 
 	private static final Logger log = LoggerFactory.getLogger(DriveConnectorService.class);
 	private static final int MAX_ATTEMPTS = 8;
-	private static final String CALLBACK = "/api/v1/integrations/google-drive/callback";
+	static final String CALLBACK = "/api/v1/integrations/google-drive/callback";
 
 	private final JdbcClient jdbc;
 	private final GoogleDriveClient google;
 	private final PlatformProperties platform;
 	private final StaffAccess access;
 	private final CvStorage storage;
+	private final DriveSecrets secrets;
+	private final CvDriveStorage cvDrive;
 	private final AuditService audit;
 	private final TransactionTemplate tx;
 	private final Clock clock;
-	private final SecureRandom random = new SecureRandom();
 	/** Access tokens last an hour; keep one per company instead of refreshing for every file. */
 	private final Map<UUID, Cached> accessTokens = new ConcurrentHashMap<>();
 
@@ -68,12 +61,14 @@ public class DriveConnectorService {
 	}
 
 	DriveConnectorService(JdbcClient jdbc, GoogleDriveClient google, PlatformProperties platform, StaffAccess access,
-			CvStorage storage, AuditService audit, TransactionTemplate tx, Clock clock) {
+			CvStorage storage, DriveSecrets secrets, CvDriveStorage cvDrive, AuditService audit, TransactionTemplate tx, Clock clock) {
 		this.jdbc = jdbc;
 		this.google = google;
 		this.platform = platform;
 		this.access = access;
 		this.storage = storage;
+		this.secrets = secrets;
+		this.cvDrive = cvDrive;
 		this.audit = audit;
 		this.tx = tx;
 		this.clock = clock;
@@ -101,7 +96,7 @@ public class DriveConnectorService {
 				select last_error from cv_exports where company_id = :c and last_error is not null
 				order by coalesce(done_at, next_try_at) desc limit 1
 				""").param("c", company).query(String.class).optional().orElse(null);
-		return new Status(platform.google().driveEnabled() && StringUtils.hasText(platform.connectorKey()),
+		return new Status(secrets.available(),
 				r.driveFolderId() != null, r.driveAccount(), r.driveFolderUrl(),
 				r.driveConnectedAt() == null ? null : r.driveConnectedAt().toInstant(), c.done(), c.pending(), c.failed(),
 				lastError);
@@ -113,9 +108,12 @@ public class DriveConnectorService {
 		requireAvailable();
 		long expires = clock.instant().plus(Duration.ofMinutes(15)).getEpochSecond();
 		String payload = company + ":" + userId + ":" + expires;
-		String state = Base64.getUrlEncoder().withoutPadding().encodeToString(payload.getBytes(StandardCharsets.UTF_8))
-				+ "." + sign(payload);
-		return google.consentUrl(state, base(baseUrl) + CALLBACK);
+		return google.consentUrl(secrets.state(payload), base(baseUrl) + CALLBACK);
+	}
+
+	/** The consent page for the platform admin's CV storage (D-82); it shares this callback address. */
+	public String cvStorageConnectUrl(UUID adminId, String baseUrl) {
+		return cvDrive.connectUrl(adminId, base(baseUrl) + CALLBACK);
 	}
 
 	/** Google sent the admin back. Returns where the app should open next. */
@@ -127,9 +125,13 @@ public class DriveConnectorService {
 		String[] parts = state.split("\\.");
 		String payload = parts.length == 2 ? new String(Base64.getUrlDecoder().decode(parts[0]), StandardCharsets.UTF_8) : "";
 		String[] p = payload.split(":");
-		if (parts.length != 2 || p.length != 3 || !MessageDigest.isEqual(sign(payload).getBytes(StandardCharsets.US_ASCII),
+		if (parts.length != 2 || p.length != 3 || !MessageDigest.isEqual(secrets.sign(payload).getBytes(StandardCharsets.US_ASCII),
 				parts[1].getBytes(StandardCharsets.US_ASCII)) || Long.parseLong(p[2]) < clock.instant().getEpochSecond()) {
 			return app + "?drive=expired";
+		}
+		if (CvDriveStorage.STATE_PREFIX.equals(p[0])) {
+			return base(baseUrl) + "/#/admin?storage="
+					+ cvDrive.finishConnect(UUID.fromString(p[1]), code, base(baseUrl) + CALLBACK);
 		}
 		UUID company = UUID.fromString(p[0]);
 		UUID userId = UUID.fromString(p[1]);
@@ -145,7 +147,7 @@ public class DriveConnectorService {
 						update companies set drive_folder_id = :f, drive_folder_url = :u, drive_token_enc = :t,
 						       drive_account = :a, drive_connected_at = :now, updated_at = :now where id = :c
 						""")
-					.param("f", folder.id()).param("u", folder.url()).param("t", encrypt(t.refreshToken()))
+					.param("f", folder.id()).param("u", folder.url()).param("t", secrets.encrypt(t.refreshToken()))
 					.param("a", t.email()).param("now", Timestamp.from(clock.instant())).param("c", company).update();
 				// Retry anything that failed under an earlier connection.
 				jdbc.sql("update cv_exports set status = 'PENDING', attempts = 0, next_try_at = :now where company_id = :c and status = 'FAILED'")
@@ -165,8 +167,11 @@ public class DriveConnectorService {
 	@Transactional
 	public Status disconnect(UUID userId) {
 		UUID company = adminCompany(userId);
-		String enc = jdbc.sql("select drive_token_enc from companies where id = :c").param("c", company)
-			.query(String.class).optional().orElse(null);
+		record Access(String driveTokenEnc, String driveAccount) {
+		}
+		Access old = jdbc.sql("select drive_token_enc, drive_account from companies where id = :c").param("c", company)
+			.query(Access.class).single();
+		String enc = old.driveTokenEnc();
 		jdbc.sql("""
 				update companies set drive_folder_id = null, drive_folder_url = null, drive_token_enc = null,
 				       drive_account = null, drive_connected_at = null, updated_at = :now where id = :c
@@ -175,9 +180,10 @@ public class DriveConnectorService {
 			.param("c", company).update();
 		accessTokens.remove(company);
 		audit.record(new Actor(userId, "RECRUITER"), "DRIVE_DISCONNECTED", "COMPANY", company, null, Map.of());
-		if (enc != null) {
+		// Google revokes a whole account at once, which would also cut off the site's own CV storage (D-82).
+		if (enc != null && !cvDrive.usesAccount(old.driveAccount())) {
 			try {
-				google.revoke(decrypt(enc));
+				google.revoke(secrets.decrypt(enc));
 			}
 			catch (RuntimeException e) {
 				log.info("Revoking the Drive token of company {} failed: {}", company, e.getMessage());
@@ -204,7 +210,7 @@ public class DriveConnectorService {
 	/** Uploads waiting CVs, a few at a time. */
 	@Scheduled(fixedDelayString = "${jobdrive.drive-export-delay:60s}", initialDelayString = "30s")
 	public void exportDue() {
-		if (!platform.google().driveEnabled() || !StringUtils.hasText(platform.connectorKey())) {
+		if (!secrets.available()) {
 			return;
 		}
 		for (int i = 0; i < 20; i++) {
@@ -261,23 +267,29 @@ public class DriveConnectorService {
 			if (e.isAuthFailed()) {
 				accessTokens.remove(j.companyId());
 			}
-			int attempts = j.attempts() + 1;
-			String message = e.isAuthFailed() ? "Google Drive access was removed. Connect it again." : e.getMessage();
-			if (attempts >= MAX_ATTEMPTS) {
-				finish(j.id(), "FAILED", null, message);
-			}
-			else {
-				jdbc.sql("update cv_exports set attempts = :a, last_error = :e, next_try_at = :next where id = :id")
-					.param("a", attempts).param("e", clip(message))
-					.param("next", Timestamp.from(clock.instant().plus(Duration.ofMinutes(1L << attempts))))
-					.param("id", j.id()).update();
-			}
+			retry(j, e.isAuthFailed() ? "Google Drive access was removed. Connect it again." : e.getMessage());
+		}
+		catch (ApiException e) {
+			// The original couldn't be read from the site's own CV storage just now.
+			retry(j, e.getMessage());
 		}
 		catch (RuntimeException e) {
 			log.warn("CV copy {} failed: {}", j.id(), e.toString());
 			finish(j.id(), "FAILED", null, "Unexpected error: " + e.getClass().getSimpleName());
 		}
 		return true;
+	}
+
+	private void retry(Job j, String message) {
+		int attempts = j.attempts() + 1;
+		if (attempts >= MAX_ATTEMPTS) {
+			finish(j.id(), "FAILED", null, message);
+			return;
+		}
+		jdbc.sql("update cv_exports set attempts = :a, last_error = :e, next_try_at = :next where id = :id")
+			.param("a", attempts).param("e", clip(message))
+			.param("next", Timestamp.from(clock.instant().plus(Duration.ofMinutes(1L << attempts))))
+			.param("id", j.id()).update();
 	}
 
 	private void finish(UUID id, String status, String fileId, String error) {
@@ -291,7 +303,7 @@ public class DriveConnectorService {
 		if (c != null && c.until().isAfter(clock.instant())) {
 			return c.token();
 		}
-		String t = google.accessToken(decrypt(tokenEnc));
+		String t = google.accessToken(secrets.decrypt(tokenEnc));
 		accessTokens.put(company, new Cached(t, clock.instant().plus(Duration.ofMinutes(50))));
 		return t;
 	}
@@ -306,7 +318,7 @@ public class DriveConnectorService {
 	}
 
 	private void requireAvailable() {
-		if (!platform.google().driveEnabled() || !StringUtils.hasText(platform.connectorKey())) {
+		if (!secrets.available()) {
 			throw new ApiException(HttpStatus.BAD_REQUEST, "DRIVE_UNAVAILABLE",
 					"Google Drive isn't set up on this site yet. The site admin adds the Google settings first.");
 		}
@@ -315,58 +327,6 @@ public class DriveConnectorService {
 	private String base(String requestBase) {
 		String configured = platform.publicUrl();
 		return (StringUtils.hasText(configured) ? configured : requestBase).replaceAll("/+$", "");
-	}
-
-	// ---------- crypto: refresh tokens are encrypted at rest; the consent state is signed ----------
-
-	private byte[] key(String purpose) {
-		try {
-			return MessageDigest.getInstance("SHA-256")
-				.digest((purpose + ":" + platform.connectorKey()).getBytes(StandardCharsets.UTF_8));
-		}
-		catch (GeneralSecurityException e) {
-			throw new IllegalStateException(e);
-		}
-	}
-
-	private String sign(String payload) {
-		try {
-			Mac mac = Mac.getInstance("HmacSHA256");
-			mac.init(new SecretKeySpec(key("drive-state"), "HmacSHA256"));
-			return HexFormat.of().formatHex(mac.doFinal(payload.getBytes(StandardCharsets.UTF_8)));
-		}
-		catch (GeneralSecurityException e) {
-			throw new IllegalStateException(e);
-		}
-	}
-
-	String encrypt(String plain) {
-		try {
-			byte[] iv = new byte[12];
-			random.nextBytes(iv);
-			Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
-			c.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(key("drive-token"), "AES"), new GCMParameterSpec(128, iv));
-			byte[] ct = c.doFinal(plain.getBytes(StandardCharsets.UTF_8));
-			byte[] out = new byte[iv.length + ct.length];
-			System.arraycopy(iv, 0, out, 0, iv.length);
-			System.arraycopy(ct, 0, out, iv.length, ct.length);
-			return Base64.getEncoder().encodeToString(out);
-		}
-		catch (GeneralSecurityException e) {
-			throw new IllegalStateException(e);
-		}
-	}
-
-	String decrypt(String enc) {
-		try {
-			byte[] all = Base64.getDecoder().decode(enc);
-			Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
-			c.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key("drive-token"), "AES"), new GCMParameterSpec(128, all, 0, 12));
-			return new String(c.doFinal(all, 12, all.length - 12), StandardCharsets.UTF_8);
-		}
-		catch (GeneralSecurityException e) {
-			throw new GoogleDriveClient.DriveException("Stored Drive access can't be read (the key changed). Connect again.", true);
-		}
 	}
 
 	private static String safe(String s) {

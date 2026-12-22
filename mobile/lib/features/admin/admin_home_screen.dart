@@ -8,26 +8,38 @@ import '../share/share_site.dart';
 import 'audit_tab.dart';
 import 'companies_tab.dart';
 import 'recruiters_tab.dart';
+import 'storage_tab.dart';
 
-/// Admin area: companies, recruiter accounts, audit log. Bottom navigation on phones,
+/// Admin area: companies, recruiter accounts, audit log, CV storage. Bottom navigation on phones,
 /// a side rail on wide (web) screens.
 class AdminHomeScreen extends ConsumerStatefulWidget {
-  const AdminHomeScreen({super.key});
+  const AdminHomeScreen({super.key, this.storageResult});
+
+  /// Set when Google sends the admin back after connecting CV storage; opens that tab.
+  final String? storageResult;
 
   @override
   ConsumerState<AdminHomeScreen> createState() => _AdminHomeScreenState();
 }
 
 class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
-  int _tab = 0;
+  late int _tab = widget.storageResult == null ? 0 : 3;
 
-  static const _titles = ['Companies', 'Recruiters', 'Audit log'];
-  static const _icons = [Icons.business, Icons.badge, Icons.history];
+  static const _titles = ['Companies', 'Recruiters', 'Audit log', 'Storage'];
+  static const _icons = [Icons.business, Icons.badge, Icons.history, Icons.cloud_outlined];
 
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 840;
-    final body = IndexedStack(index: _tab, children: const [CompaniesTab(), RecruitersTab(), AuditTab()]);
+    final body = IndexedStack(
+      index: _tab,
+      children: [
+        const CompaniesTab(),
+        const RecruitersTab(),
+        const AuditTab(),
+        StorageTab(result: widget.storageResult),
+      ],
+    );
     return Scaffold(
       appBar: AppBar(
         title: Text(_titles[_tab]),
@@ -65,7 +77,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                   labelType: NavigationRailLabelType.all,
                   onDestinationSelected: (i) => setState(() => _tab = i),
                   destinations: [
-                    for (var i = 0; i < 3; i++)
+                    for (var i = 0; i < _titles.length; i++)
                       NavigationRailDestination(icon: Icon(_icons[i]), label: Text(_titles[i])),
                   ],
                 ),
@@ -80,7 +92,8 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
               selectedIndex: _tab,
               onDestinationSelected: (i) => setState(() => _tab = i),
               destinations: [
-                for (var i = 0; i < 3; i++) NavigationDestination(icon: Icon(_icons[i]), label: _titles[i]),
+                for (var i = 0; i < _titles.length; i++)
+                  NavigationDestination(icon: Icon(_icons[i]), label: _titles[i]),
               ],
             ),
     );

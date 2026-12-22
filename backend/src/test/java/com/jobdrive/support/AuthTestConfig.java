@@ -73,6 +73,10 @@ public class AuthTestConfig {
 
 		public final java.util.List<String> uploads = new java.util.concurrent.CopyOnWriteArrayList<>();
 		public volatile boolean failAuth;
+		public volatile boolean corruptDownloads;
+		public volatile String email = "hr@company.test";
+		public final Map<String, byte[]> stored = new ConcurrentHashMap<>();
+		public final java.util.List<String> revoked = new java.util.concurrent.CopyOnWriteArrayList<>();
 
 		@Override
 		public String consentUrl(String state, String redirectUri) {
@@ -81,7 +85,7 @@ public class AuthTestConfig {
 
 		@Override
 		public Tokens exchange(String code, String redirectUri) {
-			return new Tokens("refresh-" + code, "access-" + code, "hr@company.test");
+			return new Tokens("refresh-" + code, "access-" + code, email);
 		}
 
 		@Override
@@ -101,11 +105,28 @@ public class AuthTestConfig {
 		public String upload(String accessToken, String folderId, String name, String mime, byte[] bytes,
 				String description) {
 			uploads.add(folderId + "/" + name);
-			return "file-" + uploads.size();
+			String id = "file-" + java.util.UUID.randomUUID();
+			stored.put(id, bytes);
+			return id;
+		}
+
+		@Override
+		public byte[] download(String accessToken, String fileId) {
+			byte[] b = stored.get(fileId);
+			if (b == null) {
+				throw new DriveException("Google answered 404", false);
+			}
+			return corruptDownloads ? new byte[] { 0 } : b;
+		}
+
+		@Override
+		public void delete(String accessToken, String fileId) {
+			stored.remove(fileId);
 		}
 
 		@Override
 		public void revoke(String refreshToken) {
+			revoked.add(refreshToken);
 		}
 
 	}

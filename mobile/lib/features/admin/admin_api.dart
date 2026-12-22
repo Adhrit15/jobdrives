@@ -118,6 +118,40 @@ class AuditPage {
   final int? nextBefore;
 }
 
+/// Where CV files live (D-82). [waiting] counts files still in the database.
+class CvStorageStatus {
+  const CvStorageStatus({
+    required this.available,
+    required this.connected,
+    this.account,
+    this.folderUrl,
+    this.inDrive = 0,
+    this.waiting = 0,
+    this.lastError,
+    this.databaseBytes = 0,
+  });
+
+  final bool available;
+  final bool connected;
+  final String? account;
+  final String? folderUrl;
+  final int inDrive;
+  final int waiting;
+  final String? lastError;
+  final int databaseBytes;
+
+  factory CvStorageStatus.fromJson(Map<String, dynamic> j) => CvStorageStatus(
+    available: j['available'] as bool,
+    connected: j['connected'] as bool,
+    account: j['account'] as String?,
+    folderUrl: j['folderUrl'] as String?,
+    inDrive: (j['inDrive'] as num).toInt(),
+    waiting: (j['waiting'] as num).toInt(),
+    lastError: j['lastError'] as String?,
+    databaseBytes: (j['databaseBytes'] as num).toInt(),
+  );
+}
+
 /// /api/v1/admin (docs/api.md#admin).
 abstract class AdminApi {
   Future<List<Company>> companies();
@@ -135,6 +169,10 @@ abstract class AdminApi {
   Future<Recruiter> setRecruiterActive(String id, bool active);
   Future<IssuedPassword> resetPassword(String id);
   Future<AuditPage> audit({int? before, int limit = 50});
+  Future<CvStorageStatus> cvStorage();
+
+  /// Google's consent page for the CV storage account.
+  Future<String> cvStorageConnectUrl();
 }
 
 class DioAdminApi implements AdminApi {
@@ -202,6 +240,18 @@ class DioAdminApi implements AdminApi {
   }
 
   @override
+  Future<CvStorageStatus> cvStorage() async {
+    final res = await _dio.get<Map<String, dynamic>>('$_base/cv-storage');
+    return CvStorageStatus.fromJson(res.data!);
+  }
+
+  @override
+  Future<String> cvStorageConnectUrl() async {
+    final res = await _dio.post<Map<String, dynamic>>('$_base/cv-storage/connect');
+    return res.data!['url'] as String;
+  }
+
+  @override
   Future<AuditPage> audit({int? before, int limit = 50}) async {
     final res = await _dio.get<Map<String, dynamic>>(
       '$_base/audit',
@@ -214,6 +264,8 @@ class DioAdminApi implements AdminApi {
     );
   }
 }
+
+final cvStorageProvider = FutureProvider.autoDispose<CvStorageStatus>((ref) => ref.watch(adminApiProvider).cvStorage());
 
 final adminApiProvider = Provider<AdminApi>((ref) => DioAdminApi(ref.watch(dioProvider)));
 

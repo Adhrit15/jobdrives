@@ -189,3 +189,10 @@ Each entry has an ID (D-nn) so code comments and later docs can point to it. Cha
 - **D-81** Visitors browse before signing in (user's request). The front page for anyone not signed in is the list of open drives (`/drives`), with search; a drive opens with its full details. Only enrolling needs an account.
   - Every drive page keeps an Enroll button on screen. A visitor who taps it creates an account (or signs in), fills in the profile if new, and comes back to the same drive to upload a CV and pick a role.
   - Staff who open a shared drive see a note that candidates enroll there, and can sign out to try it as a candidate.
+- **D-82** CV files can live in one Google Drive owned by the site (user's request; Neon's free 0.5 GB is too small). The platform admin connects it under **Admin → Storage**. It is separate from each company's Drive copy (D-76), because one CV serves many companies.
+  - A CV is always saved in the database first. A background job uploads it, reads it back, compares it, and only then clears the database copy. CVs from before the connection move the same way, and uploads don't depend on Google. Nothing moves until an account is connected.
+  - The CV's text stays in the database for matching and the CV bank. Recruiters still open files through signed links; the server fetches them from Drive.
+  - Deleted CVs are queued and removed from Drive, with retries. Drive files are named by random id, not by candidate.
+  - Once CVs are stored, only the same Google account can reconnect. There is no disconnect or automatic move back.
+  - Disconnecting a company's Drive doesn't revoke Google's access if the site's CV storage uses the same account, because Google revokes the whole account at once.
+- **D-83** Expired sign-in tokens and email codes are deleted a week after they expire. This and the CV retention clean-up (D-21) also run a few minutes after start-up and every 12 hours, because a free server that sleeps would miss a fixed night-time hour.

@@ -19,9 +19,11 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 class DriveConnectorController {
 
 	private final DriveConnectorService drive;
+	private final CvDriveStorage cvDrive;
 
-	DriveConnectorController(DriveConnectorService drive) {
+	DriveConnectorController(DriveConnectorService drive, CvDriveStorage cvDrive) {
 		this.drive = drive;
+		this.cvDrive = cvDrive;
 	}
 
 	@GetMapping("/api/v1/company/google-drive")
@@ -43,6 +45,17 @@ class DriveConnectorController {
 	@PostMapping("/api/v1/company/google-drive/copy-earlier")
 	DriveConnectorService.Status copyEarlier(@AuthenticationPrincipal Jwt jwt) {
 		return drive.copyEarlier(me(jwt));
+	}
+
+	/** Where the whole site keeps CV files (D-82). Under /admin, so platform admins only. */
+	@GetMapping("/api/v1/admin/cv-storage")
+	CvDriveStorage.Status cvStorage() {
+		return cvDrive.status();
+	}
+
+	@PostMapping("/api/v1/admin/cv-storage/connect")
+	Map<String, String> connectCvStorage(@AuthenticationPrincipal Jwt jwt) {
+		return Map.of("url", drive.cvStorageConnectUrl(me(jwt), base()));
 	}
 
 	/** Public: Google redirects the browser here. The signed state says who connected which company. */

@@ -139,7 +139,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: '/change-password', builder: (_, _) => const ChangePasswordScreen()),
       GoRoute(path: '/onboarding', builder: (_, _) => const OnboardingScreen()),
-      GoRoute(path: Role.admin.homePath, builder: (_, _) => const AdminHomeScreen()),
+      GoRoute(
+        path: Role.admin.homePath,
+        builder: (_, s) => AdminHomeScreen(storageResult: s.uri.queryParameters['storage']),
+      ),
       GoRoute(
         path: Role.seeker.homePath,
         builder: (_, _) => const SeekerShell(),

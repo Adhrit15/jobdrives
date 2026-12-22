@@ -289,6 +289,18 @@ class FakeAdminApi implements AdminApi {
       ),
   ];
   int _seq = 100;
+  CvStorageStatus storage = const CvStorageStatus(
+    available: true,
+    connected: false,
+    waiting: 3,
+    databaseBytes: 12582912,
+  );
+
+  @override
+  Future<CvStorageStatus> cvStorage() async => storage;
+
+  @override
+  Future<String> cvStorageConnectUrl() async => 'https://accounts.test/consent';
 
   @override
   Future<List<Company>> companies() async => List.of(companyList);

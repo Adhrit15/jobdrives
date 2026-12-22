@@ -64,7 +64,8 @@ const _privacy = [
   (
     'How we protect it',
     'Passwords and one-time codes are stored only as one-way hashes. CVs are private and open only '
-        'through links that expire after five minutes; every CV view by a recruiter is recorded.',
+        'through links that expire after five minutes; every CV view by a recruiter is recorded. CV files are '
+        'kept in our database or in a private Google Drive that only JobDrives uses.',
   ),
   (
     'Your choices',

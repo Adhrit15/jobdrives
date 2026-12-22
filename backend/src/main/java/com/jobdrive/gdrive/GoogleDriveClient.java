@@ -22,6 +22,11 @@ public interface GoogleDriveClient {
 
 	String upload(String accessToken, String folderId, String name, String mime, byte[] bytes, String description);
 
+	byte[] download(String accessToken, String fileId);
+
+	/** Permanently. A file that is already gone counts as deleted. */
+	void delete(String accessToken, String fileId);
+
 	void revoke(String refreshToken);
 
 	/** {@code authFailed}: the company must connect again (access revoked or expired). */

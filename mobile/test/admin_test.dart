@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jobdrive/core/auth/session.dart';
 import 'package:jobdrive/core/auth/token_store.dart';
+import 'package:jobdrive/features/admin/admin_api.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/fakes.dart';
@@ -20,6 +21,36 @@ void main() {
     auth.refreshable['saved'] = sessionFor(Role.admin, email: 'admin@x.test');
     await pumpApp(tester, api: auth, store: store, adminApi: admin, textScale: textScale, size: size);
   }
+
+  group('CV storage', () {
+    testWidgets('before connecting, says where CVs are and offers Google Drive', (tester) async {
+      await pumpAsAdmin(tester);
+      await tester.tap(find.text('Storage'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Stored in the database: 3 CVs'), findsOneWidget);
+      expect(find.text('Database size: 12.0 MB'), findsOneWidget);
+      expect(find.text('Connect Google Drive'), findsOneWidget);
+    });
+
+    testWidgets("coming back from Google opens the tab with the result, even at 200% text", (tester) async {
+      admin.storage = const CvStorageStatus(
+        available: true,
+        connected: true,
+        account: 'storage@site.test',
+        folderUrl: 'https://drive.test/f',
+        inDrive: 7,
+        waiting: 1,
+        lastError: 'Google Drive access was removed. Connect the same account again.',
+      );
+      tester.binding.platformDispatcher.defaultRouteNameTestValue = '/admin?storage=wrong-account';
+      addTearDown(tester.binding.platformDispatcher.clearDefaultRouteNameTestValue);
+      await pumpAsAdmin(tester, textScale: 2);
+      expect(find.textContaining('That was a different Google account'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Reconnect'), 200, scrollable: find.byType(Scrollable).last);
+      expect(find.text('7 in Drive · 1 waiting to move'), findsOneWidget);
+      expect(find.textContaining('Connect the same account again'), findsOneWidget);
+    });
+  });
 
   group('forced password change', () {
     Future<void> signInWithTemporaryPassword(WidgetTester tester) async {

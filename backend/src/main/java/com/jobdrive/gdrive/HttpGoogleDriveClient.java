@@ -97,6 +97,29 @@ class HttpGoogleDriveClient implements GoogleDriveClient {
 	}
 
 	@Override
+	public byte[] download(String accessToken, String fileId) {
+		HttpResponse<byte[]> res = exchange(file(accessToken, fileId, "?alt=media").GET(),
+				HttpResponse.BodyHandlers.ofByteArray());
+		if (res.statusCode() >= 400) {
+			throw failure(res.statusCode(), new String(res.body(), StandardCharsets.UTF_8));
+		}
+		return res.body();
+	}
+
+	@Override
+	public void delete(String accessToken, String fileId) {
+		HttpResponse<String> res = exchange(file(accessToken, fileId, "").DELETE(), HttpResponse.BodyHandlers.ofString());
+		if (res.statusCode() >= 400 && res.statusCode() != 404) {
+			throw failure(res.statusCode(), res.body());
+		}
+	}
+
+	private static HttpRequest.Builder file(String accessToken, String fileId, String query) {
+		return HttpRequest.newBuilder(URI.create(FILES + "/" + URLEncoder.encode(fileId, StandardCharsets.UTF_8) + query))
+			.header("Authorization", "Bearer " + accessToken);
+	}
+
+	@Override
 	public void revoke(String refreshToken) {
 		try {
 			postForm(REVOKE, Map.of("token", refreshToken));
@@ -113,9 +136,22 @@ class HttpGoogleDriveClient implements GoogleDriveClient {
 	}
 
 	private JsonNode send(HttpRequest.Builder req) {
-		HttpResponse<String> res;
+		HttpResponse<String> res = exchange(req, HttpResponse.BodyHandlers.ofString());
+		String body = res.body() == null ? "" : res.body();
+		if (res.statusCode() >= 400) {
+			throw failure(res.statusCode(), body);
+		}
+		return body.isBlank() ? json.createObjectNode() : json.readTree(body);
+	}
+
+	private static DriveException failure(int status, String body) {
+		boolean auth = status == 401 || body.contains("invalid_grant");
+		return new DriveException("Google answered " + status + ": " + body.substring(0, Math.min(200, body.length())), auth);
+	}
+
+	private <T> HttpResponse<T> exchange(HttpRequest.Builder req, HttpResponse.BodyHandler<T> body) {
 		try {
-			res = http.send(req.timeout(Duration.ofSeconds(60)).build(), HttpResponse.BodyHandlers.ofString());
+			return http.send(req.timeout(Duration.ofSeconds(60)).build(), body);
 		}
 		catch (java.io.IOException e) {
 			throw new DriveException("Couldn't reach Google: " + e.getMessage(), false);
@@ -124,13 +160,6 @@ class HttpGoogleDriveClient implements GoogleDriveClient {
 			Thread.currentThread().interrupt();
 			throw new DriveException("Interrupted", false);
 		}
-		String body = res.body() == null ? "" : res.body();
-		if (res.statusCode() >= 400) {
-			boolean auth = res.statusCode() == 401 || body.contains("invalid_grant");
-			throw new DriveException("Google answered " + res.statusCode() + ": "
-					+ body.substring(0, Math.min(200, body.length())), auth);
-		}
-		return body.isBlank() ? json.createObjectNode() : json.readTree(body);
 	}
 
 	private String emailFromIdToken(String idToken) {

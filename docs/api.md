@@ -280,6 +280,15 @@ All under `/api/v1/admin`, ADMIN only. Every change is written to the audit log 
 
 Audit entry: `{id, at, actorId, actorRole, action, entityType, entityId, before, after, requestId}`. Actions so far: `ADMIN_BOOTSTRAPPED`, `COMPANY_CREATED`, `COMPANY_UPDATED`, `RECRUITER_CREATED`, `RECRUITER_DISABLED`, `RECRUITER_ENABLED`, `RECRUITER_PASSWORD_RESET`, `PASSWORD_CHANGED`, `SEEKER_ACCOUNT_DELETED`. The table is append-only: a database trigger rejects `UPDATE` and `DELETE`.
 
+### CV storage (D-82)
+
+| Endpoint | Result |
+|---|---|
+| `GET /admin/cv-storage` | `{available, connected, account, folderUrl, connectedAt, inDrive, waiting, lastError, databaseBytes}`. `waiting` counts CV files still in the database |
+| `POST /admin/cv-storage/connect` | `{url}`: Google's consent page. Google returns to the shared Drive callback, which redirects to `/#/admin?storage=connected\|wrong-account\|denied\|failed` |
+
+A CV link answers `503 CV_TEMPORARILY_UNAVAILABLE` when the file is in Drive and Google can't be reached.
+
 ## Companies and team (D-72)
 
 All under `/api/v1/company`, for RECRUITER and ADMIN.
