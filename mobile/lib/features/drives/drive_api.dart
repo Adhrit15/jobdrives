@@ -24,6 +24,10 @@ abstract interface class RecruiterApi {
   Future<Drive> drive(String id);
   Future<Drive> create(Map<String, dynamic> body);
   Future<Drive> update(String id, Map<String, dynamic> body);
+
+  /// Job openings (D-84). Everything after posting works like a drive.
+  Future<Drive> createJob(Map<String, dynamic> body);
+  Future<Drive> updateJob(String id, Map<String, dynamic> body);
   Future<Drive> publish(String id);
   Future<Drive> close(String id);
   Future<Drive> reopen(String id);
@@ -133,6 +137,14 @@ class DioRecruiterApi implements RecruiterApi {
   @override
   Future<Drive> update(String id, Map<String, dynamic> body) async =>
       Drive.fromJson(_m(await _dio.put('$_base/drives/$id', data: body)));
+
+  @override
+  Future<Drive> createJob(Map<String, dynamic> body) async =>
+      Drive.fromJson(_m(await _dio.post('$_base/jobs', data: body)));
+
+  @override
+  Future<Drive> updateJob(String id, Map<String, dynamic> body) async =>
+      Drive.fromJson(_m(await _dio.put('$_base/jobs/$id', data: body)));
 
   @override
   Future<Drive> publish(String id) async => Drive.fromJson(_m(await _dio.post('$_base/drives/$id/publish')));
@@ -306,9 +318,11 @@ final driveResultsProvider = FutureProvider.autoDispose.family<DriveResults, Str
   (ref, id) => ref.watch(recruiterApiProvider).results(id),
 );
 
-/// Open drives anyone can browse; [query] searches titles, companies and roles.
-Future<List<Drive>> fetchPublicDrives(Dio dio, String query) async =>
-    _l(await dio.get('/api/v1/public/drives', queryParameters: {if (query.isNotEmpty) 'q': query}), Drive.fromJson);
+/// Open drives and jobs anyone can browse; [query] searches titles, companies and roles.
+Future<List<Drive>> fetchPublicDrives(Dio dio, String query) async => _l(
+  await dio.get('/api/v1/public/drives', queryParameters: {'kind': 'ALL', if (query.isNotEmpty) 'q': query}),
+  Drive.fromJson,
+);
 
 final publicDrivesProvider = FutureProvider.autoDispose.family<List<Drive>, String>(
   (ref, query) => fetchPublicDrives(ref.watch(publicDioProvider), query),

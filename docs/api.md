@@ -201,11 +201,31 @@ The response adds `id, companyName, status (DRAFT|OPEN|CLOSED), closeReason (CAP
 
 `endTime` defaults to 8 hours after the start; `slotSize` (1–100) defaults to 10. The day is split into `ceil(enrollmentCap / slotSize)` equal interview slots (D-70). Errors: `errors.endTime` when it isn't after the start, `errors.slotSize` when slots would be shorter than 5 minutes. Changing the hours, cap or slot size re-plans every slot.
 
+## Job openings (recruiter, D-84)
+
+A job is a drive with `kind: "JOB"`, so every other drive endpoint (publish, close, reopen, delete, applicants, approve, reject, announcements, messages, CV link) works on it by the same id. Only creating and editing differ.
+
+| Method and path | What |
+|---|---|
+| `POST /recruiter/jobs` | Create a draft (201). Body below |
+| `PUT /recruiter/jobs/{id}` | Edit (same body). Skills and eligibility lock once published: `ROLES_LOCKED` 409. A later `closesOn` reopens a job that closed on its date |
+
+```json
+{ "title": "Backend Developer", "description": "…", "employmentType": "FULL_TIME", "workMode": "HYBRID",
+  "city": "BENGALURU", "salary": "6 to 9 LPA", "closesOn": "2027-01-30", "openings": 2,
+  "minExperienceMonths": 0, "minPct": null, "degrees": [], "branches": [], "batchYears": [],
+  "requiredSkills": ["JAVA", "SQL"], "preferredSkills": ["SPRING"] }
+```
+
+`employmentType`: `FULL_TIME`, `PART_TIME`, `INTERNSHIP`, `CONTRACT`. `workMode`: `ONSITE`, `HYBRID`, `REMOTE`; `city` is optional for `REMOTE` only. All drive responses carry `kind`, `employmentType`, `workMode` and `salary`. For a job, `date` is the last day to apply and `venueCityName` is `Remote` when there is no city.
+
+Applying uses `POST /seeker/drives/{id}/enroll`. The application starts as `PENDING`; the recruiter approves it (`CONFIRMED`, "moving forward") or rejects it from either state. Slots, waitlist, check-in, assessment and results answer 409 or are empty for a job.
+
 ## Browsing and enrolling (seeker)
 
 | Method and path | What |
 |---|---|
-| `GET /seeker/drives?role=&city=&from=&to=&eligibleOnly=&sort=match\|date` | `{ hasCv, drives: [ { drive, fits[], bestScore, eligibleForAny, myEnrollment } ] }`; `myEnrollment.slot` is the interview slot |
+| `GET /seeker/drives?role=&city=&from=&to=&eligibleOnly=&sort=match\|date&kind=DRIVE\|JOB\|ALL` | `kind` defaults to `DRIVE` for older apps. `{ hasCv, drives: [ { drive, fits[], bestScore, eligibleForAny, myEnrollment } ] }`; `myEnrollment.slot` is the interview slot |
 | `GET /seeker/drives/{id}` | One drive with fits and `myEnrollment` |
 | `POST /seeker/drives/{id}/enroll` `{ "roleId": "…" }` | Enroll; returns the drive view. Errors: `PROFILE_REQUIRED`, `CV_REQUIRED`, `ROLE_NOT_FOUND`, `NOT_ELIGIBLE` 422 with `reasons[]`, `ALREADY_ENROLLED`, `DRIVE_FULL`, `DRIVE_CLOSED` |
 | `POST /seeker/drives/{id}/waitlist` `{ "roleId": "…" }` | Join the waitlist of a full drive (`SLOTS_AVAILABLE` if it isn't full) |
@@ -331,8 +351,8 @@ Enrollees now carry `day: {tokenNo, checkedInAt, rating, panelNote, outcome, out
 
 ## Public pages (D-78)
 
-- `GET /api/v1/public/drives?q=&city=` lists open drives for anyone, signed in or not (D-81). `q` matches the drive's title, company or a role; `city` is a city code. Soonest first.
-- `GET /api/v1/public/drives/{id}` returns a published drive (same shape as for recruiters, without private data). Drafts and unknown ids get `404`.
+- `GET /api/v1/public/drives?q=&city=&kind=DRIVE|JOB|ALL` lists open drives and jobs (drives only when `kind` is left out) for anyone, signed in or not (D-81). `q` matches the drive's title, company or a role; `city` is a city code. Soonest first.
+- `GET /api/v1/public/drives/{id}` returns a published drive (same shape as for recruiters, without private data). Drafts, unknown ids and postings of a paused company (D-85) get `404`.
 - `GET /d/{id}` returns the share page: HTML with Open Graph tags for link previews. It forwards the browser to `/#/drive/{id}`.
 
 ## Route guards

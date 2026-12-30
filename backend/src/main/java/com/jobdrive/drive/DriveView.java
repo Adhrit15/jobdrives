@@ -7,13 +7,17 @@ import java.time.LocalTime;
 import java.util.List;
 import java.util.UUID;
 
-/** A drive as recruiters and seekers see it. Local date and times are in {@code timeZone}. */
+/**
+ * A drive as recruiters and seekers see it. Local date and times are in {@code timeZone}. A job opening
+ * (kind JOB, D-84) uses the same shape: {@code date} is the last day to apply, and the venue is empty.
+ */
 public record DriveView(UUID id, UUID companyId, String companyName, String title, String description,
 		String venueName, String venueAddress, String venueCity, String venueCityName, String timeZone,
 		LocalDate date, LocalTime startTime, LocalTime reportingTime, LocalTime endTime, Instant startsAt,
 		Instant reportingAt, Instant endsAt, int slotSize, int enrollmentCap, String approvalMode, String status, String closeReason, int activeCount, int slotsLeft,
 		List<RoleView> roles, List<Faq> faqs, Instant createdAt, String whatToBring, String selectionProcess,
-		String contactNote, String mapUrl, Instant resultsPublishedAt) {
+		String contactNote, String mapUrl, Instant resultsPublishedAt, String kind, String employmentType,
+		String workMode, String salary) {
 
 	public record Named(String code, String name) {
 	}
@@ -24,6 +28,11 @@ public record DriveView(UUID id, UUID companyId, String companyName, String titl
 	}
 
 	public record Faq(String question, String answer) {
+	}
+
+	@com.fasterxml.jackson.annotation.JsonIgnore
+	public boolean isJob() {
+		return "JOB".equals(kind);
 	}
 
 	public boolean isOpen() {

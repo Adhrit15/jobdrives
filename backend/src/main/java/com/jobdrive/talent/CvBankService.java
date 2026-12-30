@@ -17,7 +17,7 @@ import com.jobdrive.seeker.ReferenceData.Kind;
 import com.jobdrive.taxonomy.Taxonomy;
 
 /**
- * The company's CV bank (D-75): everyone who ever applied to one of its drives, searchable by
+ * The company's CV bank (D-75): everyone who ever applied to one of its drives or jobs, searchable by
  * keywords in their CV ("java spring bengaluru"). Candidates agreed to share their CV with the
  * company when they applied. Deleted accounts drop out.
  */
@@ -56,11 +56,11 @@ public class CvBankService {
 		String sql = """
 				with mine as (
 				  select distinct on (e.seeker_id) e.seeker_id, e.id as enrollment_id, d.id as drive_id, d.title,
-				         d.starts_at, e.status, e.outcome,
+				         case when d.kind = 'JOB' then e.enrolled_at else d.starts_at end as starts_at, e.status, e.outcome,
 				         count(*) over (partition by e.seeker_id) as applied
 				  from enrollments e join drives d on d.id = e.drive_id
 				  where d.company_id = :c and e.seeker_id is not null %s
-				  order by e.seeker_id, d.starts_at desc
+				  order by e.seeker_id, case when d.kind = 'JOB' then e.enrolled_at else d.starts_at end desc
 				)
 				select m.*, p.full_name, p.degree_code, p.degree_other, p.branch_code, p.branch_other, p.batch_year,
 				       p.aggregate_pct, p.city_code, p.city_other, p.experience_months, %s as snippet, %s as rank,

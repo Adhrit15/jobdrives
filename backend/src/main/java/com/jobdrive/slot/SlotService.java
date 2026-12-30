@@ -162,7 +162,7 @@ public class SlotService {
 	@Transactional
 	public int backfill() {
 		List<UUID> ids = jdbc.sql("""
-				select id from drives d where not exists (select 1 from interview_slots s where s.drive_id = d.id)
+				select id from drives d where kind = 'DRIVE' and not exists (select 1 from interview_slots s where s.drive_id = d.id)
 				  and coalesce(close_reason, '') <> 'CUTOFF'
 				""")
 			.query(UUID.class)
@@ -198,6 +198,9 @@ public class SlotService {
 	 */
 	@Transactional(propagation = Propagation.MANDATORY)
 	public InterviewSlot assign(DriveRow d, UUID enrollmentId) {
+		if (d.isJob()) {
+			return null;
+		}
 		if (!jdbc.sql("select exists(select 1 from interview_slots where drive_id = :d)").param("d", d.id())
 			.query(Boolean.class)
 			.single()) {

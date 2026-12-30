@@ -76,7 +76,7 @@ void main() {
     testWidgets('a temporary password leads straight to "Set your password"', (tester) async {
       await signInWithTemporaryPassword(tester);
       expect(find.text('Set your password'), findsOneWidget);
-      expect(find.text('My drives'), findsNothing);
+      expect(find.text('Jobs and drives'), findsNothing);
     });
 
     testWidgets('mismatch and short passwords are caught on the device', (tester) async {
@@ -100,7 +100,7 @@ void main() {
       await fill(tester, FakeAuthApi.staffPassword, 'a long enough phrase', 'a long enough phrase');
 
       expect(auth.passwordChanges, ['a long enough phrase']);
-      expect(find.text('My drives'), findsOneWidget);
+      expect(find.text('Jobs and drives'), findsOneWidget);
       expect(find.text('Priya Sharma'), findsOneWidget);
       expect(store.token, 'after-change', reason: 'the new session replaces the temporary one');
     });

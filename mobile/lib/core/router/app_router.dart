@@ -19,6 +19,7 @@ import '../../features/home/home_screen.dart';
 import '../../features/profile/onboarding_screen.dart';
 import '../../features/profile/profile_screen.dart';
 import '../../features/recruiter/drive_form_screen.dart';
+import '../../features/recruiter/job_form_screen.dart';
 import '../../features/recruiter/recruiter_drive_screen.dart';
 import '../../features/recruiter/recruiter_home_screen.dart';
 import '../../features/seeker/drive_detail_screen.dart';
@@ -164,6 +165,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const RecruiterHomeScreen(),
         routes: [
           GoRoute(path: 'drives/new', builder: (_, _) => const DriveFormScreen()),
+          GoRoute(path: 'jobs/new', builder: (_, _) => const JobFormScreen()),
           GoRoute(
             path: 'drives/:id',
             builder: (_, s) => RecruiterDriveScreen(driveId: s.pathParameters['id']!),

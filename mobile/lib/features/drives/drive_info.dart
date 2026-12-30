@@ -40,6 +40,8 @@ class DriveInfoSections extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final d = drive;
+    // A job has no day to prepare for.
+    if (d.isJob) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

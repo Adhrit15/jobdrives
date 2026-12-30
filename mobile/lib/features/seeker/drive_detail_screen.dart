@@ -19,11 +19,11 @@ class DriveDetailScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final value = ref.watch(seekerDriveProvider(driveId));
     return Scaffold(
-      appBar: AppBar(title: Text(value.value?.drive.companyName ?? 'Drive')),
+      appBar: AppBar(title: Text(value.value?.drive.companyName ?? 'Opening')),
       body: SafeArea(
         child: AsyncView<SeekerDrive>(
           value: value,
-          loadingLabel: 'Loading the drive',
+          loadingLabel: 'Loading',
           onRetry: () => ref.invalidate(seekerDriveProvider(driveId)),
           data: (item) => RefreshIndicator(
             onRefresh: () => ref.refresh(seekerDriveProvider(driveId).future),
@@ -66,9 +66,18 @@ class _BodyState extends ConsumerState<_Body> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: Text(waitlist ? 'Join the waitlist?' : 'Enroll as ${role.name}?'),
+        title: Text(
+          d.isJob
+              ? 'Apply for ${d.title}?'
+              : waitlist
+              ? 'Join the waitlist?'
+              : 'Enroll as ${role.name}?',
+        ),
         content: Text(
-          waitlist
+          d.isJob
+              ? 'Your profile and CV will be shared with ${d.companyName}, who may keep a copy of your CV for '
+                    'future openings. You can chat with the recruiter once you have applied.'
+              : waitlist
               ? "All slots are taken. If someone drops out, you'll be moved up automatically and notified."
               : 'Report by ${formatTime(d.reportingTime)} on ${formatDate(d.date)} at ${d.venueName}. '
                     'Your profile and CV will be shared with ${d.companyName}, who may keep a copy of your CV '
@@ -77,7 +86,16 @@ class _BodyState extends ConsumerState<_Body> {
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(waitlist ? 'Join waitlist' : 'Enroll')),
+          FilledButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: Text(
+              d.isJob
+                  ? 'Apply'
+                  : waitlist
+                  ? 'Join waitlist'
+                  : 'Enroll',
+            ),
+          ),
         ],
       ),
     );
@@ -88,6 +106,7 @@ class _BodyState extends ConsumerState<_Body> {
       final result = waitlist ? await api.joinWaitlist(d.id, role.id) : await api.enroll(d.id, role.id);
       _say(switch (result.myEnrollment?.status) {
         'CONFIRMED' => "You're enrolled. See you on ${formatDate(d.date)}!",
+        'PENDING' when d.isJob => 'Application sent. You can message the recruiter now.',
         'PENDING' => 'Enrollment sent. The recruiter will review it.',
         'WAITLISTED' => "You're on the waitlist.",
         _ => 'Done',
@@ -106,12 +125,14 @@ class _BodyState extends ConsumerState<_Body> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Give up your place?'),
-        content: const Text(
-          'Your place goes to the next person on the waitlist. You can enroll again only if slots are free.',
+        title: Text(d.isJob ? 'Withdraw your application?' : 'Give up your place?'),
+        content: Text(
+          d.isJob
+              ? 'The recruiter will see that you withdrew. You can apply again while the job is open.'
+              : 'Your place goes to the next person on the waitlist. You can enroll again only if slots are free.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Keep my place')),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(d.isJob ? 'Keep it' : 'Keep my place')),
           FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Withdraw')),
         ],
       ),
@@ -140,30 +161,35 @@ class _BodyState extends ConsumerState<_Body> {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final me = item.myEnrollment;
-    final active = me != null && me.isActive;
+    // A declined job application is final, so it offers no second Apply.
+    final active = me != null && (me.isActive || (d.isJob && me.status == 'REJECTED'));
     final list = ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       children: [
         Text(d.title, style: text.headlineSmall),
         const SizedBox(height: 8),
-        IconLine(icon: Icons.event, text: formatDate(d.date)),
-        IconLine(
-          icon: Icons.schedule,
-          text:
-              'Report by ${formatTime(d.reportingTime)} · interviews ${formatTime(d.startTime)} – '
-              '${formatTime(d.endTime)} (India time)',
-        ),
-        IconLine(icon: Icons.place_outlined, text: '${d.venueName}\n${d.venueAddress}, ${d.venueCityName}'),
-        if (d.manualApproval)
-          const IconLine(icon: Icons.how_to_reg_outlined, text: 'The recruiter reviews each enrollment'),
-        const SizedBox(height: 12),
-        SlotsBar(drive: d),
+        if (d.isJob) PostingFacts(drive: d),
+        if (!d.isJob) ...[
+          IconLine(icon: Icons.event, text: formatDate(d.date)),
+          IconLine(
+            icon: Icons.schedule,
+            text:
+                'Report by ${formatTime(d.reportingTime)} · interviews ${formatTime(d.startTime)} – '
+                '${formatTime(d.endTime)} (India time)',
+          ),
+          IconLine(icon: Icons.place_outlined, text: '${d.venueName}\n${d.venueAddress}, ${d.venueCityName}'),
+          if (d.manualApproval)
+            const IconLine(icon: Icons.how_to_reg_outlined, text: 'The recruiter reviews each enrollment'),
+          const SizedBox(height: 12),
+          SlotsBar(drive: d),
+        ],
         if (me != null) ...[
           const SizedBox(height: 16),
           if (me.result != null) ResultCard(result: me.result!, note: me.resultNote, companyName: d.companyName),
           _MyPlace(
             me: me,
-            onWithdraw: active ? () => _withdraw(me) : null,
+            job: d.isJob,
+            onWithdraw: me.isActive ? () => _withdraw(me) : null,
             onReconfirm: me.reconfirmationDue ? () => _reconfirm(me) : null,
             onMessages: () => context.push('/seeker/enrollments/${me.id}/messages'),
           ),
@@ -171,16 +197,19 @@ class _BodyState extends ConsumerState<_Body> {
         ],
         const SizedBox(height: 12),
         DriveInfoSections(drive: d),
-        const SectionTitle('About the drive'),
+        SectionTitle(d.isJob ? 'About the job' : 'About the drive'),
         Text(d.description, style: text.bodyLarge),
-        SectionTitle('Roles', key: _rolesKey),
+        SectionTitle(d.isJob ? 'What they look for' : 'Roles', key: _rolesKey),
         if (!hasCv)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: Text('Upload your CV to see your profile match and to enroll.', style: text.bodyMedium),
+            child: Text(
+              'Upload your CV to see your profile match and to ${d.isJob ? 'apply' : 'enroll'}.',
+              style: text.bodyMedium,
+            ),
           ),
         for (final r in d.roles)
-          _RoleCard(role: r, fit: item.fit(r.id), busy: _busyRole == r.id, action: _actionFor(r, active)),
+          _RoleCard(job: d.isJob, role: r, fit: item.fit(r.id), busy: _busyRole == r.id, action: _actionFor(r, active)),
         if (d.faqs.isNotEmpty) ...[
           const SectionTitle('Questions and answers'),
           for (final f in d.faqs)
@@ -214,7 +243,9 @@ class _BodyState extends ConsumerState<_Body> {
     final Widget child;
     if (actions.isEmpty) {
       child = Text(
-        'You don\'t meet this drive\'s requirements. See each role below for why.',
+        d.isJob
+            ? 'You don\'t meet this job\'s requirements. See above for why.'
+            : 'You don\'t meet this drive\'s requirements. See each role below for why.',
         textAlign: TextAlign.center,
         style: text.bodyMedium,
       );
@@ -247,7 +278,7 @@ class _BodyState extends ConsumerState<_Body> {
           ref.invalidate(seekerDriveProvider(d.id));
         },
         icon: const Icon(Icons.upload_file),
-        label: const Text('Upload CV to enroll'),
+        label: Text(d.isJob ? 'Upload CV to apply' : 'Upload CV to enroll'),
       );
     }
     if (d.isFull) {
@@ -259,14 +290,21 @@ class _BodyState extends ConsumerState<_Body> {
     if (!d.isOpen) return null;
     return FilledButton(
       onPressed: _busyRole == null ? () => _enroll(r, waitlist: false) : null,
-      child: Text('Enroll as ${r.name}'),
+      child: Text(d.isJob ? 'Apply for this job' : 'Enroll as ${r.name}'),
     );
   }
 }
 
 class _MyPlace extends StatelessWidget {
-  const _MyPlace({required this.me, required this.onWithdraw, required this.onReconfirm, required this.onMessages});
+  const _MyPlace({
+    required this.job,
+    required this.me,
+    required this.onWithdraw,
+    required this.onReconfirm,
+    required this.onMessages,
+  });
 
+  final bool job;
   final MyEnrollment me;
   final VoidCallback? onWithdraw;
   final VoidCallback? onReconfirm;
@@ -276,6 +314,10 @@ class _MyPlace extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final help = switch (me.status) {
+      'CONFIRMED' when job => 'The recruiter is taking you forward and will contact you. Keep an eye on your messages.',
+      'PENDING' when job => 'Your application is with the recruiter. Message them if you have a question.',
+      'REJECTED' when job => "The recruiter isn't taking your application further this time.",
+      _ when job => 'You withdrew this application.',
       'CONFIRMED' => 'Your place is confirmed. Bring your CV and a photo ID, and show your token at the desk.',
       'PENDING' => "The recruiter hasn't reviewed your enrollment yet. Your place is held meanwhile.",
       'WAITLISTED' => "You'll be moved up automatically if someone drops out.",
@@ -290,13 +332,15 @@ class _MyPlace extends StatelessWidget {
           children: [
             Row(
               children: [
-                Expanded(child: Text('Your place · ${me.roleName}', style: text.titleMedium)),
-                EnrollmentStatusPill(status: me.status, waitlistPosition: me.waitlistPosition),
+                Expanded(
+                  child: Text(job ? 'Your application' : 'Your place · ${me.roleName}', style: text.titleMedium),
+                ),
+                EnrollmentStatusPill(status: me.status, waitlistPosition: me.waitlistPosition, job: job),
               ],
             ),
             const SizedBox(height: 8),
             Text(help, style: text.bodyMedium),
-            if (me.tokenNo != null && (me.status == 'CONFIRMED' || me.status == 'PENDING')) ...[
+            if (!job && me.tokenNo != null && (me.status == 'CONFIRMED' || me.status == 'PENDING')) ...[
               const SizedBox(height: 12),
               TokenBadge(tokenNo: me.tokenNo!, checkedIn: me.checkedIn),
             ],
@@ -325,7 +369,7 @@ class _MyPlace extends StatelessWidget {
                 OutlinedButton.icon(
                   onPressed: onMessages,
                   icon: const Icon(Icons.chat_bubble_outline),
-                  label: const Text('Ask the recruiter'),
+                  label: Text(job ? 'Message the recruiter' : 'Ask the recruiter'),
                 ),
                 if (onWithdraw != null) TextButton(onPressed: onWithdraw, child: const Text('Withdraw')),
               ],
@@ -366,8 +410,9 @@ class _Announcements extends ConsumerWidget {
 }
 
 class _RoleCard extends StatelessWidget {
-  const _RoleCard({required this.role, required this.fit, required this.busy, required this.action});
+  const _RoleCard({required this.job, required this.role, required this.fit, required this.busy, required this.action});
 
+  final bool job;
   final DriveRole role;
   final RoleFit? fit;
   final bool busy;
@@ -398,7 +443,7 @@ class _RoleCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(role.name, style: text.titleMedium),
+                      if (!job) Text(role.name, style: text.titleMedium),
                       Text('${role.openings} opening${role.openings == 1 ? '' : 's'}', style: text.bodyMedium),
                     ],
                   ),
@@ -434,7 +479,7 @@ class _RoleCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        "You can't enroll in this role",
+                        job ? "You can't apply for this job" : "You can't enroll in this role",
                         style: text.titleSmall?.copyWith(color: Theme.of(context).colorScheme.onErrorContainer),
                       ),
                       for (final r in fit!.reasons)

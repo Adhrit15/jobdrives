@@ -12,6 +12,15 @@ String driveShareLink(Drive d) => '${AppConfig.publicUrl}/d/${d.id}';
 
 /// The ready-to-paste message for WhatsApp groups, LinkedIn posts and so on.
 String driveShareMessage(Drive d) {
+  if (d.isJob) {
+    return [
+      '${d.companyName} is hiring: ${d.title}',
+      '📍 ${d.jobLine}',
+      if (d.salary.isNotEmpty) '💰 ${d.salary}',
+      '📅 Apply by ${formatDate(d.date)}',
+      'See how well you match and apply with your CV:',
+    ].join('\n');
+  }
   final roles = d.roles.map((r) => '${r.name} (${r.openings})').join(', ');
   return [
     '${d.companyName} walk-in drive: ${d.title}',
@@ -59,12 +68,13 @@ class _ShareKitState extends State<_ShareKit> {
         controller: scroll,
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
         children: [
-          Text('Share this drive', style: text.titleLarge),
+          Text(d.isJob ? 'Share this job' : 'Share this drive', style: text.titleLarge),
           const SizedBox(height: 4),
           Text(
             d.isDraft
-                ? "Publish the drive first: until then the link and QR code show \"not found\"."
-                : 'The link and QR code open this drive directly. Anyone can read it; candidates sign in to enroll.',
+                ? "Publish it first: until then the link and QR code show \"not found\"."
+                : 'The link and QR code open this ${d.isJob ? 'job' : 'drive'} directly. Anyone can read it; '
+                      'candidates sign in to ${d.isJob ? 'apply' : 'enroll'}.',
             style: text.bodyMedium,
           ),
           const SizedBox(height: 16),
@@ -113,7 +123,9 @@ class _ShareKitState extends State<_ShareKit> {
             targets: ShareTarget.all(
               link: link,
               message: message,
-              subject: '${d.companyName} walk-in drive: ${d.title}',
+              subject: d.isJob
+                  ? '${d.companyName} is hiring: ${d.title}'
+                  : '${d.companyName} walk-in drive: ${d.title}',
             ),
           ),
         ],
@@ -170,14 +182,14 @@ class DriveFlyer extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Row(
+                Row(
                   children: [
-                    Flexible(child: BrandMark(size: 16)),
-                    SizedBox(width: 12),
+                    const Flexible(child: BrandMark(size: 16)),
+                    const SizedBox(width: 12),
                     Text(
-                      'WALK-IN DRIVE',
+                      d.isJob ? 'NOW HIRING' : 'WALK-IN DRIVE',
                       maxLines: 1,
-                      style: TextStyle(
+                      style: const TextStyle(
                         color: Brand.lime,
                         fontSize: 11,
                         letterSpacing: 1.6,
@@ -219,9 +231,15 @@ class DriveFlyer extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 14),
-                        _line(Icons.event, '${formatDate(d.date)} · ${formatTime(d.reportingTime)}'),
-                        _line(Icons.place_outlined, '${d.venueName}, ${d.venueCityName}'),
-                        _line(Icons.work_outline, d.roles.map((r) => r.name).join(' · ')),
+                        if (d.isJob) ...[
+                          _line(Icons.place_outlined, d.jobLine),
+                          if (d.salary.isNotEmpty) _line(Icons.payments_outlined, d.salary),
+                          _line(Icons.event, 'Apply by ${formatDate(d.date)}'),
+                        ] else ...[
+                          _line(Icons.event, '${formatDate(d.date)} · ${formatTime(d.reportingTime)}'),
+                          _line(Icons.place_outlined, '${d.venueName}, ${d.venueCityName}'),
+                          _line(Icons.work_outline, d.roles.map((r) => r.name).join(' · ')),
+                        ],
                       ],
                     ),
                   ),
@@ -230,25 +248,34 @@ class DriveFlyer extends StatelessWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    const Expanded(
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Scan to check your match\nand book your seat',
-                            style: TextStyle(color: white, fontSize: 14, fontWeight: FontWeight.w700, height: 1.25),
+                            'Scan to check your match\nand ${d.isJob ? 'apply' : 'book your seat'}',
+                            style: const TextStyle(
+                              color: white,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              height: 1.25,
+                            ),
                           ),
-                          SizedBox(height: 8),
-                          Text(
+                          const SizedBox(height: 8),
+                          const Text(
                             'Free for candidates',
                             style: TextStyle(color: Brand.lime, fontSize: 12, fontWeight: FontWeight.w700),
                           ),
-                          SizedBox(height: 10),
-                          Text('Built by $companyName', style: TextStyle(color: Brand.onDarkMuted, fontSize: 10)),
+                          const SizedBox(height: 10),
+                          const Text('Built by $companyName', style: TextStyle(color: Brand.onDarkMuted, fontSize: 10)),
                         ],
                       ),
                     ),
-                    BrandQr(data: link, size: 116, semanticLabel: 'QR code that opens this drive'),
+                    BrandQr(
+                      data: link,
+                      size: 116,
+                      semanticLabel: 'QR code that opens this ${d.isJob ? 'job' : 'drive'}',
+                    ),
                   ],
                 ),
               ],

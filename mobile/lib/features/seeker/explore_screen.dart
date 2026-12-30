@@ -22,6 +22,7 @@ class ExploreScreen extends ConsumerStatefulWidget {
 class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   final _search = TextEditingController();
   String _query = '';
+  PostingFilter _show = PostingFilter.all;
 
   @override
   void dispose() {
@@ -34,7 +35,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     final text = Theme.of(context).textTheme;
     final top = MediaQuery.paddingOf(context).top;
     final drives = ref.watch(publicDrivesProvider(_query));
-    final count = drives.value?.length;
+    final count = drives.value?.where(_show.accepts).length;
     return Scaffold(
       bottomNavigationBar: const CreditFooter(),
       body: RefreshIndicator(
@@ -67,23 +68,23 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                         ],
                       ),
                       const SizedBox(height: 20),
-                      const Eyebrow('Walk-in job drives', onDark: true),
+                      const Eyebrow('Jobs and walk-in drives', onDark: true),
                       const SizedBox(height: 8),
                       Semantics(
                         header: true,
                         child: Text(
                           count == null || count == 0
-                              ? 'Find your next walk-in.'
+                              ? 'Find your next job.'
                               : count == 1
-                              ? '1 open drive.'
-                              : '$count open drives.',
+                              ? '1 opening.'
+                              : '$count openings.',
                           style: text.headlineMedium?.copyWith(color: Colors.white),
                         ),
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'Look around freely. Create a free account when you want to enroll: you get a guaranteed '
-                        'seat, an interview time and your result.',
+                        'Look around freely. Create a free account when you want to apply for a job or book a seat '
+                        'at a walk-in drive.',
                         style: text.bodyLarge?.copyWith(color: Brand.onDarkMuted, height: 1.4),
                       ),
                       const SizedBox(height: 16),
@@ -91,8 +92,8 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                         controller: _search,
                         textInputAction: TextInputAction.search,
                         decoration: InputDecoration(
-                          hintText: 'Search roles, companies or drives',
-                          labelText: 'Search roles, companies or drives',
+                          hintText: 'Search jobs, companies or drives',
+                          labelText: 'Search jobs, companies or drives',
                           floatingLabelBehavior: FloatingLabelBehavior.never,
                           fillColor: Colors.white,
                           prefixIcon: const Icon(Icons.search, color: Brand.ink),
@@ -138,18 +139,21 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                     data: (list) => Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        if (list.isEmpty)
+                        PostingFilterChips(value: _show, onChanged: (f) => setState(() => _show = f)),
+                        const SizedBox(height: 8),
+                        if (!list.any(_show.accepts))
                           Padding(
                             padding: const EdgeInsets.symmetric(vertical: 32),
                             child: Text(
                               _query.isEmpty
-                                  ? 'No open drives right now. Check back soon.'
-                                  : 'No open drives match "$_query".',
+                                  ? 'Nothing open here right now. Check back soon.'
+                                  : 'Nothing open matches "$_query".',
                               textAlign: TextAlign.center,
                               style: text.bodyLarge,
                             ),
                           ),
-                        for (final d in list) PublicDriveCard(drive: d, onTap: () => context.push('/drive/${d.id}')),
+                        for (final d in list.where(_show.accepts))
+                          PublicDriveCard(drive: d, onTap: () => context.push('/drive/${d.id}')),
                         const SizedBox(height: 8),
                         const _ForCompanies(),
                       ],
@@ -189,7 +193,7 @@ class PublicDriveCard extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  DateTile(date: d.date),
+                  PostingTile(drive: d),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(
@@ -205,10 +209,7 @@ class PublicDriveCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 12),
-              IconLine(icon: Icons.schedule, text: '${formatDate(d.date)} · report by ${formatTime(d.reportingTime)}'),
-              IconLine(icon: Icons.place_outlined, text: '${d.venueName}, ${d.venueCityName}'),
-              const SizedBox(height: 12),
-              SlotsBar(drive: d),
+              PostingFacts(drive: d),
               const SizedBox(height: 12),
               Wrap(
                 spacing: 6,
@@ -216,7 +217,9 @@ class PublicDriveCard extends StatelessWidget {
                 children: [
                   for (final r in d.roles)
                     Chip(
-                      label: Text('${r.name} · ${r.openings}'),
+                      label: Text(
+                        d.isJob ? '${r.openings} opening${r.openings == 1 ? '' : 's'}' : '${r.name} · ${r.openings}',
+                      ),
                       visualDensity: VisualDensity.compact,
                       backgroundColor: scheme.surfaceContainerLow,
                     ),
@@ -227,7 +230,13 @@ class PublicDriveCard extends StatelessWidget {
                 alignment: Alignment.centerRight,
                 child: FilledButton(
                   onPressed: onTap,
-                  child: Text(d.isFull ? 'View and join waitlist' : 'View and enroll'),
+                  child: Text(
+                    d.isJob
+                        ? 'View and apply'
+                        : d.isFull
+                        ? 'View and join waitlist'
+                        : 'View and enroll',
+                  ),
                 ),
               ),
             ],
@@ -250,11 +259,11 @@ class _ForCompanies extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Hiring through walk-ins?', style: text.titleMedium),
+            Text('Hiring?', style: text.titleMedium),
             const SizedBox(height: 4),
             const Text(
-              'Post drives, give every candidate a seat and a time, run check-in and grading, and publish '
-              'results from one screen. Free to start.',
+              'Post a job and chat with the people who apply, or run a walk-in drive with seats, interview times, '
+              'check-in and results. Free to start.',
             ),
             const SizedBox(height: 10),
             OutlinedButton(onPressed: () => context.go('/sign-up'), child: const Text('Hire for my company')),

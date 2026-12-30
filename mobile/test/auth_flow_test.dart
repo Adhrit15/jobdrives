@@ -15,7 +15,7 @@ void main() {
     store = MemoryTokenStore();
   });
 
-  const headline = 'Every walk-in drive, one place';
+  const headline = 'Jobs and walk-in drives, one place';
 
   Finder field(String label) => find.widgetWithText(TextFormField, label);
 
@@ -51,7 +51,7 @@ void main() {
       await pumpApp(tester, api: api, store: store);
       await signIn(tester, FakeAuthApi.seekerEmail, FakeAuthApi.password);
 
-      expect(find.text('Job drives'), findsOneWidget);
+      expect(find.text('Jobs and drives'), findsOneWidget);
       expect(store.token, 'seeker-refresh');
     });
 
@@ -59,7 +59,7 @@ void main() {
       await pumpApp(tester, api: api, store: store);
       await signIn(tester, FakeAuthApi.staffEmail, FakeAuthApi.password);
 
-      expect(find.text('My drives'), findsOneWidget);
+      expect(find.text('Jobs and drives'), findsOneWidget);
       expect(store.token, 'staff-refresh');
     });
 
@@ -96,7 +96,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(api.passwordChanges, ['a-brand-new-pass']);
-      expect(find.text('Job drives'), findsOneWidget);
+      expect(find.text('Jobs and drives'), findsOneWidget);
     });
   });
 
@@ -176,7 +176,7 @@ void main() {
       api.refreshable['saved'] = sessionFor(Role.seeker, phone: '+919000000000', refresh: 'rotated');
       await pumpApp(tester, api: api, store: store);
 
-      expect(find.text('Job drives'), findsOneWidget);
+      expect(find.text('Jobs and drives'), findsOneWidget);
       expect(store.token, 'rotated');
     });
 

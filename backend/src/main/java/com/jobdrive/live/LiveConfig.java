@@ -1,5 +1,6 @@
 package com.jobdrive.live;
 
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -91,10 +92,12 @@ class LiveConfig implements WebSocketMessageBrokerConfigurer {
 						throw new MessageDeliveryException("Not signed in");
 					}
 					Matcher m = DRIVE_TOPIC.matcher(String.valueOf(acc.getDestination()));
-					if (!m.matches() || !"RECRUITER".equals(auth.getToken().getClaimAsString(SecurityConfig.ROLE_CLAIM))) {
+					String role = String.valueOf(auth.getToken().getClaimAsString(SecurityConfig.ROLE_CLAIM));
+					// The platform admin recruits too, for a company they are a member of (as in the REST API).
+					if (!m.matches() || !Set.of("RECRUITER", "ADMIN").contains(role)) {
 						throw new MessageDeliveryException("Not allowed");
 					}
-					// Throws (404) unless the drive belongs to the recruiter's company.
+					// Throws (404) unless the drive belongs to their company.
 					drives.owned(UUID.fromString(auth.getToken().getSubject()), UUID.fromString(m.group(1)), false);
 				}
 				else if (acc.getCommand() == StompCommand.SEND) {

@@ -73,7 +73,7 @@ void main() {
         size: const Size(1024, 900),
       );
 
-      expect(find.text('1 open drive.'), findsOneWidget);
+      expect(find.text('1 opening.'), findsOneWidget);
       await tester.tap(find.text('View and enroll'));
       await tester.pumpAndSettle();
 

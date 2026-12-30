@@ -151,18 +151,18 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                         ],
                       ),
                       SizedBox(height: compact ? 20 : 36),
-                      const Eyebrow('Walk-in job drives', onDark: true),
+                      const Eyebrow('Jobs and walk-in drives', onDark: true),
                       const SizedBox(height: 10),
                       Semantics(
                         header: true,
                         child: Text(
-                          'Every walk-in drive, one place',
+                          'Jobs and walk-in drives, one place',
                           style: (compact ? text.headlineMedium : text.headlineLarge)?.copyWith(color: Colors.white),
                         ),
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        'Candidates see open drives, how well they match, their interview slot and their result. '
+                        'Candidates see how well they match, apply for jobs, book seats at drives and get their result. '
                         'Recruiters run the whole day: enrolment, slots, check-in, grading and results.',
                         style: text.bodyLarge?.copyWith(color: Brand.onDarkMuted, height: 1.4),
                       ),
@@ -174,7 +174,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                         ),
                         onPressed: () => context.go('/drives'),
                         icon: const Icon(Icons.travel_explore),
-                        label: const Text('Browse open drives, no account needed'),
+                        label: const Text('Browse openings, no account needed'),
                       ),
                       const SizedBox(height: 10),
                       const BuiltByCredit(onDark: true),

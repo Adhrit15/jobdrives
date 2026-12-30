@@ -85,8 +85,13 @@ class _NotificationsViewState extends ConsumerState<NotificationsView> {
   }
 
   static IconData _icon(String kind) => switch (kind) {
-    'ENROLLMENT_CONFIRMED' || 'ENROLLMENT_APPROVED' || 'WAITLIST_PROMOTED' => Icons.check_circle_outline,
-    'ENROLLMENT_REJECTED' || 'PLACE_RELEASED' => Icons.cancel_outlined,
+    'APPLICATION_FORWARD' ||
+    'ENROLLMENT_CONFIRMED' ||
+    'ENROLLMENT_APPROVED' ||
+    'WAITLIST_PROMOTED' => Icons.check_circle_outline,
+    'APPLICATION_DECLINED' || 'ENROLLMENT_REJECTED' || 'PLACE_RELEASED' => Icons.cancel_outlined,
+    'APPLICATION_SENT' => Icons.send_outlined,
+    'NEW_APPLICATION' => Icons.person_add_alt_1_outlined,
     'ANNOUNCEMENT' => Icons.campaign_outlined,
     'THREAD_MESSAGE' => Icons.chat_bubble_outline,
     'RECONFIRM_REQUEST' => Icons.priority_high,

@@ -123,6 +123,10 @@ public class DriveService {
 	@Transactional
 	public DriveView update(UUID recruiterId, UUID driveId, DriveInput raw) {
 		DriveStore.DriveRow d = owned(recruiterId, driveId, true);
+		if (d.isJob()) {
+			// Jobs are edited through JobService.
+			throw notFound();
+		}
 		if ("CLOSED".equals(d.status()) && "CUTOFF".equals(d.closeReason())) {
 			throw new ApiException(HttpStatus.CONFLICT, "DRIVE_FINISHED", "This drive has already taken place.");
 		}
@@ -168,7 +172,8 @@ public class DriveService {
 			throw new ApiException(HttpStatus.CONFLICT, "DRIVE_NOT_DRAFT", "Only a draft can be published.");
 		}
 		if (!d.reportingAt().isAfter(clock.instant())) {
-			throw new ApiException(HttpStatus.CONFLICT, "DRIVE_IN_PAST", "Move the drive to a future date first.");
+			throw new ApiException(HttpStatus.CONFLICT, "DRIVE_IN_PAST",
+					d.isJob() ? "Choose a later closing date first." : "Move the drive to a future date first.");
 		}
 		changeStatus(new Actor(recruiterId, "RECRUITER"), driveId, "OPEN", null, "DRIVE_PUBLISHED");
 		return store.view(driveId).orElseThrow();
@@ -187,6 +192,10 @@ public class DriveService {
 	@Transactional
 	public DriveView reopen(UUID recruiterId, UUID driveId) {
 		DriveStore.DriveRow d = owned(recruiterId, driveId, true);
+		if (d.isJob() && "CLOSED".equals(d.status()) && !d.reportingAt().isAfter(clock.instant())) {
+			throw new ApiException(HttpStatus.CONFLICT, "DRIVE_IN_PAST",
+					"The closing date has passed. Edit the job and choose a later one.");
+		}
 		if (!"CLOSED".equals(d.status()) || "CUTOFF".equals(d.closeReason())) {
 			throw new ApiException(HttpStatus.CONFLICT, "DRIVE_NOT_REOPENABLE", "This drive can't be reopened.");
 		}
@@ -239,13 +248,17 @@ public class DriveService {
 
 	// --- validation ---
 
+	static DriveInput.RoleInput normalise(DriveInput.RoleInput r) {
+		return new DriveInput.RoleInput(tidy(r.name()), r.description() == null ? "" : r.description().strip(),
+				r.openings(), r.minExperienceMonths() == null ? 0 : r.minExperienceMonths(), r.minPct(),
+				distinctSorted(r.degrees()), distinctSorted(r.branches()),
+				DriveStore.list(r.batchYears()).stream().distinct().sorted().toList(),
+				distinctSorted(r.requiredSkills()), distinctSorted(r.preferredSkills()));
+	}
+
 	private DriveInput normalise(DriveInput in) {
 		List<DriveInput.RoleInput> roles = DriveStore.list(in.roles()).stream()
-			.map(r -> new DriveInput.RoleInput(tidy(r.name()), r.description() == null ? "" : r.description().strip(),
-					r.openings(), r.minExperienceMonths() == null ? 0 : r.minExperienceMonths(), r.minPct(),
-					distinctSorted(r.degrees()), distinctSorted(r.branches()),
-					DriveStore.list(r.batchYears()).stream().distinct().sorted().toList(),
-					distinctSorted(r.requiredSkills()), distinctSorted(r.preferredSkills())))
+			.map(DriveService::normalise)
 			.toList();
 		List<DriveInput.FaqInput> faqs = DriveStore.list(in.faqs()).stream()
 			.map(f -> new DriveInput.FaqInput(f.question().strip(), f.answer().strip()))
@@ -318,28 +331,7 @@ public class DriveService {
 			if (!names.add(r.name().toLowerCase())) {
 				errors.put(p + "name", "Two roles have the same name");
 			}
-			if (r.degrees().stream().anyMatch(c -> !refs.isActive(Kind.DEGREE, c))) {
-				errors.put(p + "degrees", "Choose degrees from the list");
-			}
-			if (r.branches().stream().anyMatch(c -> !refs.isActive(Kind.BRANCH, c))) {
-				errors.put(p + "branches", "Choose branches from the list");
-			}
-			if (r.batchYears().stream().anyMatch(y -> y < 1990 || y > 2040)) {
-				errors.put(p + "batchYears", "Choose passing years between 1990 and 2040");
-			}
-			if (r.minPct() != null && r.minPct().scale() > 2) {
-				errors.put(p + "minPct", "Use at most 2 decimal places");
-			}
-			if (r.requiredSkills().isEmpty()) {
-				errors.put(p + "requiredSkills", "Add at least one required skill");
-			}
-			if (r.requiredSkills().stream().anyMatch(c -> !taxonomy.contains(c))
-					|| r.preferredSkills().stream().anyMatch(c -> !taxonomy.contains(c))) {
-				errors.put(p + "requiredSkills", "Choose skills from the list");
-			}
-			if (r.preferredSkills().stream().anyMatch(r.requiredSkills()::contains)) {
-				errors.put(p + "preferredSkills", "A skill can't be both required and preferred");
-			}
+			checkRole(errors, p, r);
 		}
 		int openings = in.roles().stream().mapToInt(DriveInput.RoleInput::openings).sum();
 		if (in.enrollmentCap() < openings) {
@@ -349,6 +341,32 @@ public class DriveService {
 			throw new FieldErrorsException(errors);
 		}
 		return new Instant[] { starts, reporting, ends };
+	}
+
+	/** Checks one role's rules and skills, adding errors under {@code p} + field name. */
+	void checkRole(Map<String, String> errors, String p, DriveInput.RoleInput r) {
+		if (r.degrees().stream().anyMatch(c -> !refs.isActive(Kind.DEGREE, c))) {
+			errors.put(p + "degrees", "Choose degrees from the list");
+		}
+		if (r.branches().stream().anyMatch(c -> !refs.isActive(Kind.BRANCH, c))) {
+			errors.put(p + "branches", "Choose branches from the list");
+		}
+		if (r.batchYears().stream().anyMatch(y -> y < 1990 || y > 2040)) {
+			errors.put(p + "batchYears", "Choose passing years between 1990 and 2040");
+		}
+		if (r.minPct() != null && r.minPct().scale() > 2) {
+			errors.put(p + "minPct", "Use at most 2 decimal places");
+		}
+		if (r.requiredSkills().isEmpty()) {
+			errors.put(p + "requiredSkills", "Add at least one required skill");
+		}
+		if (r.requiredSkills().stream().anyMatch(c -> !taxonomy.contains(c))
+				|| r.preferredSkills().stream().anyMatch(c -> !taxonomy.contains(c))) {
+			errors.put(p + "requiredSkills", "Choose skills from the list");
+		}
+		if (r.preferredSkills().stream().anyMatch(r.requiredSkills()::contains)) {
+			errors.put(p + "preferredSkills", "A skill can't be both required and preferred");
+		}
 	}
 
 	/** How many interview slots a drive gets: enough for its whole cap. */
@@ -363,17 +381,19 @@ public class DriveService {
 		for (int i = 0; i < in.roles().size(); i++) {
 			DriveView.RoleView c = current.roles().get(i);
 			DriveInput.RoleInput r = in.roles().get(i);
-			boolean same = c.name().equals(r.name()) && c.openings() == r.openings()
-					&& c.minExperienceMonths() == r.minExperienceMonths()
-					&& cmp(c.minPct(), r.minPct())
-					&& codes(c.degrees()).equals(r.degrees()) && codes(c.branches()).equals(r.branches())
-					&& c.batchYears().equals(r.batchYears()) && codes(c.requiredSkills()).equals(r.requiredSkills())
-					&& codes(c.preferredSkills()).equals(r.preferredSkills());
-			if (!same) {
+			if (!c.name().equals(r.name()) || c.openings() != r.openings() || !sameRequirements(c, r)) {
 				return false;
 			}
 		}
 		return true;
+	}
+
+	/** The same eligibility rules and skills, whatever the name and number of openings. */
+	static boolean sameRequirements(DriveView.RoleView c, DriveInput.RoleInput r) {
+		return c.minExperienceMonths() == r.minExperienceMonths() && cmp(c.minPct(), r.minPct())
+				&& codes(c.degrees()).equals(r.degrees()) && codes(c.branches()).equals(r.branches())
+				&& c.batchYears().equals(r.batchYears()) && codes(c.requiredSkills()).equals(r.requiredSkills())
+				&& codes(c.preferredSkills()).equals(r.preferredSkills());
 	}
 
 	private static boolean cmp(java.math.BigDecimal a, java.math.BigDecimal b) {

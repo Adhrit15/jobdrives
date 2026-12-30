@@ -11,11 +11,47 @@ import '../drives/drive_models.dart';
 import '../drives/drive_widgets.dart';
 import '../share/share_site.dart';
 
-class RecruiterHomeScreen extends ConsumerWidget {
+class RecruiterHomeScreen extends ConsumerStatefulWidget {
   const RecruiterHomeScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<RecruiterHomeScreen> createState() => _RecruiterHomeScreenState();
+}
+
+class _RecruiterHomeScreenState extends ConsumerState<RecruiterHomeScreen> {
+  PostingFilter _show = PostingFilter.all;
+
+  Future<void> _post() async {
+    final path = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (c) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(
+            leading: const Icon(Icons.work_outline),
+            title: const Text('Job opening'),
+            subtitle: const Text('People apply with their CV. You read, chat and take it from there.'),
+            onTap: () => Navigator.pop(c, '/recruiter/jobs/new'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.event),
+            title: const Text('Walk-in drive'),
+            subtitle: const Text('A day and a venue, with seats, interview times, check-in and results.'),
+            onTap: () => Navigator.pop(c, '/recruiter/drives/new'),
+          ),
+          const SizedBox(height: 16),
+        ],
+      ),
+    );
+    if (path == null || !mounted) return;
+    await context.push(path);
+    ref.invalidate(recruiterDrivesProvider);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final auth = ref.watch(authControllerProvider);
     final user = auth is SignedIn ? auth.user : null;
     final drives = ref.watch(recruiterDrivesProvider);
@@ -23,7 +59,7 @@ class RecruiterHomeScreen extends ConsumerWidget {
     final text = Theme.of(context).textTheme;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('My drives'),
+        title: const Text('Jobs and drives'),
         actions: [
           IconButton(
             tooltip: unread > 0 ? '$unread unread alerts' : 'Alerts',
@@ -68,12 +104,9 @@ class RecruiterHomeScreen extends ConsumerWidget {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () async {
-          await context.push('/recruiter/drives/new');
-          ref.invalidate(recruiterDrivesProvider);
-        },
+        onPressed: _post,
         icon: const Icon(Icons.add),
-        label: const Text('New drive'),
+        label: const Text('Post'),
       ),
       bottomNavigationBar: const CreditFooter(),
       body: SafeArea(
@@ -93,20 +126,23 @@ class RecruiterHomeScreen extends ConsumerWidget {
                   const SizedBox(height: 16),
                   AsyncView<List<Drive>>(
                     value: drives,
-                    loadingLabel: 'Loading your drives',
+                    loadingLabel: 'Loading your jobs and drives',
                     onRetry: () => ref.invalidate(recruiterDrivesProvider),
                     data: (list) => list.isEmpty
                         ? Padding(
                             padding: const EdgeInsets.symmetric(vertical: 48),
                             child: Text(
-                              'No drives yet. Tap "New drive" to post your first one.',
+                              'Nothing posted yet. Tap "Post" to add a job opening or a walk-in drive.',
                               textAlign: TextAlign.center,
                               style: text.bodyLarge,
                             ),
                           )
                         : Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              for (final d in list)
+                              PostingFilterChips(value: _show, onChanged: (f) => setState(() => _show = f)),
+                              const SizedBox(height: 8),
+                              for (final d in list.where(_show.accepts))
                                 Card(
                                   clipBehavior: Clip.antiAlias,
                                   child: InkWell(
@@ -122,7 +158,7 @@ class RecruiterHomeScreen extends ConsumerWidget {
                                           Row(
                                             crossAxisAlignment: CrossAxisAlignment.start,
                                             children: [
-                                              DateTile(date: d.date),
+                                              PostingTile(drive: d),
                                               const SizedBox(width: 14),
                                               Expanded(child: Text(d.title, style: text.titleMedium)),
                                               const SizedBox(width: 8),
@@ -139,20 +175,20 @@ class RecruiterHomeScreen extends ConsumerWidget {
                                             ],
                                           ),
                                           const SizedBox(height: 12),
-                                          IconLine(
-                                            icon: Icons.schedule,
-                                            text: '${formatDate(d.date)} · report by ${formatTime(d.reportingTime)}',
-                                          ),
-                                          IconLine(
-                                            icon: Icons.place_outlined,
-                                            text: '${d.venueName}, ${d.venueCityName}',
-                                          ),
-                                          IconLine(
-                                            icon: Icons.work_outline,
-                                            text: d.roles.map((r) => '${r.name} (${r.openings})').join(' · '),
-                                          ),
-                                          const SizedBox(height: 8),
-                                          SlotsBar(drive: d),
+                                          PostingFacts(drive: d, showSeats: false),
+                                          if (d.isJob)
+                                            IconLine(
+                                              icon: Icons.people_outline,
+                                              text: '${d.activeCount} active applicant${d.activeCount == 1 ? '' : 's'}',
+                                            )
+                                          else ...[
+                                            IconLine(
+                                              icon: Icons.work_outline,
+                                              text: d.roles.map((r) => '${r.name} (${r.openings})').join(' · '),
+                                            ),
+                                            const SizedBox(height: 8),
+                                            SlotsBar(drive: d),
+                                          ],
                                         ],
                                       ),
                                     ),

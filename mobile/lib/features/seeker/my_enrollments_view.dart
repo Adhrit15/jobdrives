@@ -17,7 +17,7 @@ class MyEnrollmentsView extends ConsumerWidget {
     final text = Theme.of(context).textTheme;
     return AsyncView<List<MineEnrollment>>(
       value: value,
-      loadingLabel: 'Loading your enrollments',
+      loadingLabel: 'Loading your applications',
       onRetry: () => ref.invalidate(myEnrollmentsProvider),
       data: (list) => RefreshIndicator(
         onRefresh: () => ref.refresh(myEnrollmentsProvider.future),
@@ -28,7 +28,11 @@ class MyEnrollmentsView extends ConsumerWidget {
                   const SizedBox(height: 48),
                   Icon(Icons.event_available_outlined, size: 56, color: Theme.of(context).colorScheme.outline),
                   const SizedBox(height: 12),
-                  Text("You haven't enrolled in any drive yet.", textAlign: TextAlign.center, style: text.bodyLarge),
+                  Text(
+                    "You haven't applied for a job or enrolled in a drive yet.",
+                    textAlign: TextAlign.center,
+                    style: text.bodyLarge,
+                  ),
                 ],
               )
             : ListView(
@@ -47,23 +51,34 @@ class MyEnrollmentsView extends ConsumerWidget {
                               Row(
                                 children: [
                                   Expanded(child: Text(e.drive.title, style: text.titleMedium)),
-                                  EnrollmentStatusPill(status: e.status, waitlistPosition: e.waitlistPosition),
+                                  EnrollmentStatusPill(
+                                    status: e.status,
+                                    waitlistPosition: e.waitlistPosition,
+                                    job: e.drive.isJob,
+                                  ),
                                 ],
                               ),
-                              Text('${e.drive.companyName} · ${e.roleName}', style: text.bodyMedium),
+                              Text(
+                                e.drive.isJob ? e.drive.companyName : '${e.drive.companyName} · ${e.roleName}',
+                                style: text.bodyMedium,
+                              ),
                               const SizedBox(height: 8),
-                              IconLine(
-                                icon: Icons.event,
-                                text: '${formatDate(e.drive.date)} · report by ${formatTime(e.drive.reportingTime)}',
-                              ),
-                              IconLine(
-                                icon: Icons.place_outlined,
-                                text: '${e.drive.venueName}, ${e.drive.venueCityName}',
-                              ),
+                              PostingFacts(drive: e.drive, showSeats: false),
+                              if (e.drive.isJob)
+                                Align(
+                                  alignment: Alignment.centerRight,
+                                  child: TextButton.icon(
+                                    onPressed: () => context.push('/seeker/enrollments/${e.id}/messages'),
+                                    icon: const Icon(Icons.chat_bubble_outline),
+                                    label: const Text('Messages'),
+                                  ),
+                                ),
                               if (e.result != null) ...[
                                 const SizedBox(height: 10),
                                 ResultCard(result: e.result!, note: e.resultNote, companyName: e.drive.companyName),
-                              ] else if (e.tokenNo != null && (e.status == 'CONFIRMED' || e.status == 'PENDING')) ...[
+                              ] else if (!e.drive.isJob &&
+                                  e.tokenNo != null &&
+                                  (e.status == 'CONFIRMED' || e.status == 'PENDING')) ...[
                                 const SizedBox(height: 10),
                                 TokenBadge(tokenNo: e.tokenNo!, checkedIn: e.checkedIn),
                               ],

@@ -229,7 +229,7 @@ class _DriveFormScreenState extends ConsumerState<DriveFormScreen> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
             children: [
               if (_error != null) ErrorBanner(_error!),
-              _Section('Basics'),
+              FormSection('Basics'),
               TextFormField(
                 controller: _title,
                 decoration: const InputDecoration(labelText: 'Drive title', hintText: 'Walk-in drive for freshers'),
@@ -246,8 +246,8 @@ class _DriveFormScreenState extends ConsumerState<DriveFormScreen> {
                 forceErrorText: _err('description'),
                 validator: (v) => v == null || v.trim().isEmpty ? 'Describe the drive' : null,
               ),
-              _Section('When and where'),
-              _PickerTile(
+              FormSection('When and where'),
+              PickerTile(
                 icon: Icons.event,
                 label: 'Date',
                 value: _date == null ? 'Choose the date' : formatDate(_date!),
@@ -265,7 +265,7 @@ class _DriveFormScreenState extends ConsumerState<DriveFormScreen> {
               Row(
                 children: [
                   Expanded(
-                    child: _PickerTile(
+                    child: PickerTile(
                       icon: Icons.login,
                       label: 'Reporting time',
                       value: _reporting == null ? '—' : formatTime('${_hhmm(_reporting!)}:00'),
@@ -281,7 +281,7 @@ class _DriveFormScreenState extends ConsumerState<DriveFormScreen> {
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: _PickerTile(
+                    child: PickerTile(
                       icon: Icons.schedule,
                       label: 'Starts at',
                       value: _start == null ? '—' : formatTime('${_hhmm(_start!)}:00'),
@@ -296,7 +296,7 @@ class _DriveFormScreenState extends ConsumerState<DriveFormScreen> {
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: _PickerTile(
+                    child: PickerTile(
                       icon: Icons.flag_outlined,
                       label: 'Ends at',
                       value: _end == null ? '—' : formatTime('${_hhmm(_end!)}:00'),
@@ -339,7 +339,7 @@ class _DriveFormScreenState extends ConsumerState<DriveFormScreen> {
                   showGroup: true,
                   onChanged: (c) => setState(() => _city = c),
                 ),
-              _Section('Capacity'),
+              FormSection('Capacity'),
               TextFormField(
                 controller: _cap,
                 keyboardType: TextInputType.number,
@@ -353,7 +353,7 @@ class _DriveFormScreenState extends ConsumerState<DriveFormScreen> {
                 onChanged: (_) => setState(() {}),
                 validator: (v) => (int.tryParse(v ?? '') ?? 0) < 1 ? 'Enter the enrollment cap' : null,
               ),
-              _Section('Interview slots'),
+              FormSection('Interview slots'),
               TextFormField(
                 controller: _slotSize,
                 keyboardType: TextInputType.number,
@@ -399,7 +399,7 @@ class _DriveFormScreenState extends ConsumerState<DriveFormScreen> {
                 selected: {_manual},
                 onSelectionChanged: (s) => setState(() => _manual = s.first),
               ),
-              _Section('Roles'),
+              FormSection('Roles'),
               if (_rolesLocked)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
@@ -424,7 +424,7 @@ class _DriveFormScreenState extends ConsumerState<DriveFormScreen> {
                   icon: const Icon(Icons.add),
                   label: const Text('Add another role'),
                 ),
-              _Section('For candidates'),
+              FormSection('For candidates'),
               Text('What people ask most before a walk-in. All optional.', style: text.bodyMedium),
               const SizedBox(height: 8),
               TextFormField(
@@ -470,7 +470,7 @@ class _DriveFormScreenState extends ConsumerState<DriveFormScreen> {
                       : 'Paste a full link starting with https://';
                 },
               ),
-              _Section('Questions and answers'),
+              FormSection('Questions and answers'),
               Text('Shown to candidates before they enroll.', style: text.bodyMedium),
               const SizedBox(height: 8),
               for (var i = 0; i < _faqs.length; i++)
@@ -532,8 +532,8 @@ class _DriveFormScreenState extends ConsumerState<DriveFormScreen> {
   }
 }
 
-class _Section extends StatelessWidget {
-  const _Section(this.title);
+class FormSection extends StatelessWidget {
+  const FormSection(this.title, {super.key});
   final String title;
 
   @override
@@ -543,8 +543,15 @@ class _Section extends StatelessWidget {
   );
 }
 
-class _PickerTile extends StatelessWidget {
-  const _PickerTile({required this.icon, required this.label, required this.value, required this.onTap, this.error});
+class PickerTile extends StatelessWidget {
+  const PickerTile({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.onTap,
+    this.error,
+  });
 
   final IconData icon;
   final String label;
@@ -703,7 +710,7 @@ class _RoleEditor extends ConsumerWidget {
               },
             ),
             const SizedBox(height: 8),
-            _ChoiceTile(
+            ChoiceTile(
               label: 'Degrees',
               value: names(draft.degrees, degreeNames, 'Any degree'),
               error: _e('degrees'),
@@ -711,7 +718,7 @@ class _RoleEditor extends ConsumerWidget {
               onTap: () =>
                   _pickCodes(context, 'Degrees', options!.degrees.where((d) => !d.isOther).toList(), draft.degrees),
             ),
-            _ChoiceTile(
+            ChoiceTile(
               label: 'Branches',
               value: names(draft.branches, branchNames, 'Any branch'),
               error: _e('branches'),
@@ -729,14 +736,14 @@ class _RoleEditor extends ConsumerWidget {
             const SizedBox(height: 16),
             Text('Skills', style: text.labelLarge),
             const SizedBox(height: 8),
-            _ChoiceTile(
+            ChoiceTile(
               label: 'Required skills',
               value: names(draft.required, skills, 'Choose at least one'),
               error: _e('requiredSkills'),
               enabled: !locked,
               onTap: () => _pickSkills(context, 'Required skills', draft.required),
             ),
-            _ChoiceTile(
+            ChoiceTile(
               label: 'Preferred skills',
               value: names(draft.preferred, skills, 'None'),
               error: _e('preferredSkills'),
@@ -750,8 +757,15 @@ class _RoleEditor extends ConsumerWidget {
   }
 }
 
-class _ChoiceTile extends StatelessWidget {
-  const _ChoiceTile({required this.label, required this.value, required this.onTap, required this.enabled, this.error});
+class ChoiceTile extends StatelessWidget {
+  const ChoiceTile({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.onTap,
+    required this.enabled,
+    this.error,
+  });
 
   final String label;
   final String value;

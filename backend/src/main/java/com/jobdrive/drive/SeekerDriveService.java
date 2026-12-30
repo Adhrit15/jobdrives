@@ -40,10 +40,25 @@ public class SeekerDriveService {
 		Map<UUID, MyEnrollment> forSeeker(UUID seekerId, List<UUID> driveIds);
 	}
 
-	public record Filters(String role, String city, LocalDate from, LocalDate to, boolean eligibleOnly, String sort) {
+	public record Filters(String role, String city, LocalDate from, LocalDate to, boolean eligibleOnly, String sort,
+			KindFilter kind) {
 	}
 
 	public record Browse(boolean hasCv, List<SeekerDrive> drives) {
+	}
+
+	/** Walk-in drives, job openings or both (D-84). Left out, clients from before jobs get drives only. */
+	public enum KindFilter {
+		DRIVE, JOB, ALL;
+
+		boolean accepts(DriveView d) {
+			return this == ALL || d.isJob() == (this == JOB);
+		}
+	}
+
+	/** A remote job has no city, so it shows for every city. */
+	static boolean inCity(DriveView d, String city) {
+		return city == null || city.isBlank() || d.venueCity().isEmpty() || d.venueCity().equals(city);
 	}
 
 	private final DriveStore store;
@@ -64,7 +79,8 @@ public class SeekerDriveService {
 		List<DriveView> shown = open.stream()
 			.filter(d -> q.isEmpty() || d.title().toLowerCase(Locale.ROOT).contains(q)
 					|| d.roles().stream().anyMatch(r -> r.name().toLowerCase(Locale.ROOT).contains(q)))
-			.filter(d -> f.city() == null || f.city().isBlank() || d.venueCity().equals(f.city()))
+			.filter(d -> f.kind().accepts(d))
+			.filter(d -> inCity(d, f.city()))
 			.filter(d -> f.from() == null || !d.date().isBefore(f.from()))
 			.filter(d -> f.to() == null || !d.date().isAfter(f.to()))
 			.toList();

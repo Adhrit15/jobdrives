@@ -7,7 +7,7 @@ import 'share_widgets.dart';
 /// The QR code and links for the JobDrives home page (D-79).
 Future<void> showShareSite(BuildContext context) {
   final link = '${AppConfig.publicUrl}/';
-  const message = 'Find walk-in job drives near you, see how well you match, and save your seat. Free on JobDrives.';
+  const message = 'Find jobs and walk-in drives near you, see how well you match, and apply. Free on JobDrives.';
   return showDialog<void>(
     context: context,
     builder: (context) => AlertDialog(
@@ -23,7 +23,7 @@ Future<void> showShareSite(BuildContext context) {
               SelectableText(link, textAlign: TextAlign.center),
               const SizedBox(height: 12),
               ShareTargetsRow(
-                targets: ShareTarget.all(link: link, message: message, subject: 'JobDrives: walk-in drives'),
+                targets: ShareTarget.all(link: link, message: message, subject: 'JobDrives: jobs and walk-in drives'),
               ),
               const SizedBox(height: 12),
               const BuiltByCredit(),

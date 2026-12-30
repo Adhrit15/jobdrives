@@ -40,7 +40,12 @@ public class DriveStore {
 	/** The parts of a drive row that rules and locking need. */
 	public record DriveRow(UUID id, UUID companyId, String status, String closeReason, String approvalMode,
 			int enrollmentCap, int activeCount, Instant startsAt, Instant reportingAt, String title, Instant endsAt,
-			int slotSize) {
+			int slotSize, String kind) {
+
+		/** A job opening: no slots, waitlist, reconfirmation or drive day (D-84). */
+		public boolean isJob() {
+			return "JOB".equals(kind);
+		}
 
 		public boolean isOpen() {
 			return "OPEN".equals(status);
@@ -53,7 +58,7 @@ public class DriveStore {
 
 	private static final String ROW_COLUMNS = """
 			id, company_id, status, close_reason, approval_mode, enrollment_cap, active_count, starts_at, reporting_at, title,
-			ends_at, slot_size
+			ends_at, slot_size, kind
 			""";
 
 	private static DriveRow row(ResultSet rs, int n) throws SQLException {
@@ -61,7 +66,7 @@ public class DriveStore {
 				rs.getString("status"), rs.getString("close_reason"), rs.getString("approval_mode"),
 				rs.getInt("enrollment_cap"), rs.getInt("active_count"), rs.getTimestamp("starts_at").toInstant(),
 				rs.getTimestamp("reporting_at").toInstant(), rs.getString("title"), rs.getTimestamp("ends_at").toInstant(),
-				rs.getInt("slot_size"));
+				rs.getInt("slot_size"), rs.getString("kind"));
 	}
 
 	public Optional<DriveRow> find(UUID id) {
@@ -137,6 +142,59 @@ public class DriveStore {
 			.param("cap", in.enrollmentCap())
 			.param("mode", in.approvalMode().name())
 			.param("now", Timestamp.from(now))
+			.update();
+	}
+
+	/** All three times of a job hold the moment applications close. */
+	public void insertJob(UUID id, UUID companyId, UUID createdBy, JobInput in, Instant closesAt, int cap, String zone,
+			Instant now) {
+		jdbc.sql("""
+				insert into drives (id, company_id, created_by, kind, title, description, venue_name, venue_address, venue_city,
+				                    time_zone, starts_at, reporting_at, ends_at, enrollment_cap, approval_mode, status,
+				                    employment_type, work_mode, salary, created_at, updated_at)
+				values (:id, :company, :by, 'JOB', :title, :description, '', '', :city, :zone, :closes, :closes, :closes, :cap,
+				        'MANUAL', 'DRAFT', :type, :mode, :salary, :now, :now)
+				""")
+			.param("id", id)
+			.param("company", companyId)
+			.param("by", createdBy)
+			.param("title", in.title())
+			.param("description", in.description())
+			.param("city", in.city())
+			.param("zone", zone)
+			.param("closes", Timestamp.from(closesAt))
+			.param("cap", cap)
+			.param("type", in.employmentType().name())
+			.param("mode", in.workMode().name())
+			.param("salary", in.salary())
+			.param("now", Timestamp.from(now))
+			.update();
+	}
+
+	public void updateJob(UUID id, JobInput in, Instant closesAt, Instant now) {
+		jdbc.sql("""
+				update drives set title = :title, description = :description, venue_city = :city, starts_at = :closes,
+				       reporting_at = :closes, ends_at = :closes, employment_type = :type, work_mode = :mode,
+				       salary = :salary, updated_at = :now
+				where id = :id and kind = 'JOB'
+				""")
+			.param("id", id)
+			.param("title", in.title())
+			.param("description", in.description())
+			.param("city", in.city())
+			.param("closes", Timestamp.from(closesAt))
+			.param("type", in.employmentType().name())
+			.param("mode", in.workMode().name())
+			.param("salary", in.salary())
+			.param("now", Timestamp.from(now))
+			.update();
+	}
+
+	public void renameRole(UUID roleId, String name, int openings) {
+		jdbc.sql("update drive_roles set name = :n, openings = :o where id = :id")
+			.param("n", name)
+			.param("o", openings)
+			.param("id", roleId)
 			.update();
 	}
 
@@ -232,8 +290,20 @@ public class DriveStore {
 			.list();
 	}
 
+	/** Whether the drive's company may recruit now: approved and not paused by the platform admin (D-85). */
+	public boolean companyRecruiting(UUID driveId) {
+		return jdbc.sql("""
+				select exists(select 1 from drives d join companies c on c.id = d.company_id
+				              where d.id = :id and c.active and c.approval = 'APPROVED')
+				""").param("id", driveId).query(Boolean.class).single();
+	}
+
+	/** Open drives and jobs of companies that may recruit now. */
 	public List<UUID> openIds() {
-		return jdbc.sql("select id from drives where status = 'OPEN' order by starts_at, created_at")
+		return jdbc.sql("""
+				select d.id from drives d join companies c on c.id = d.company_id
+				where d.status = 'OPEN' and c.active and c.approval = 'APPROVED' order by d.starts_at, d.created_at
+				""")
 			.query(UUID.class)
 			.list();
 	}
@@ -313,7 +383,8 @@ public class DriveStore {
 				String city = rs.getString("venue_city");
 				byId.put(id, new DriveView(id, rs.getObject("company_id", UUID.class), rs.getString("company_name"),
 						rs.getString("title"), rs.getString("description"), rs.getString("venue_name"),
-						rs.getString("venue_address"), city, refs.name(Kind.CITY, city).orElse(city), zone.getId(),
+						rs.getString("venue_address"), city == null ? "" : city,
+						city == null ? "Remote" : refs.name(Kind.CITY, city).orElse(city), zone.getId(),
 						starts.atZone(zone).toLocalDate(), starts.atZone(zone).toLocalTime(),
 						reporting.atZone(zone).toLocalTime(), ends.atZone(zone).toLocalTime(), starts, reporting, ends,
 						rs.getInt("slot_size"), cap, rs.getString("approval_mode"),
@@ -322,7 +393,9 @@ public class DriveStore {
 						rs.getTimestamp("created_at").toInstant(), rs.getString("what_to_bring"),
 						rs.getString("selection_process"), rs.getString("contact_note"), rs.getString("map_url"),
 						rs.getTimestamp("results_published_at") == null ? null
-								: rs.getTimestamp("results_published_at").toInstant()));
+								: rs.getTimestamp("results_published_at").toInstant(),
+						rs.getString("kind"), rs.getString("employment_type"), rs.getString("work_mode"),
+						rs.getString("salary")));
 				return null;
 			})
 			.list();

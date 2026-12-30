@@ -26,9 +26,10 @@ class SeekerDriveController {
 			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
 			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
 			@RequestParam(defaultValue = "false") boolean eligibleOnly,
-			@RequestParam(defaultValue = "match") String sort) {
+			@RequestParam(defaultValue = "match") String sort,
+			@RequestParam(defaultValue = "DRIVE") SeekerDriveService.KindFilter kind) {
 		return drives.browse(UUID.fromString(jwt.getSubject()),
-				new SeekerDriveService.Filters(role, city, from, to, eligibleOnly, sort));
+				new SeekerDriveService.Filters(role, city, from, to, eligibleOnly, sort, kind));
 	}
 
 	@GetMapping("/api/v1/seeker/drives/{driveId}")
