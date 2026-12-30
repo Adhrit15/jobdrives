@@ -1,8 +1,10 @@
 # JobDrives
 
-**Every walk-in drive, one place.** A product of [BhaskyITSolutions](https://mybitsolutions.com/).
+**Jobs and walk-in drives, one place.** A product of [BhaskyITSolutions](https://mybitsolutions.com/).
 
 Companies post walk-in recruitment drives with a hard seat limit. Candidates see the drives they qualify for and how well they match. They book a seat and get an interview time slot and a token number, then see their result. Recruiters run the whole day from one screen: enrolment, slots, announcements, check-in, grading, shortlisting and results.
+
+Companies can also post ordinary job openings: candidates apply with their CV and chat with the recruiter, who moves them forward or declines. Every applicant's CV is kept in the company's searchable CV bank, whichever way they applied.
 
 - **Website:** https://jobdrives-sqj9.onrender.com
 - **About the product, with a QR code:** https://adhrit15.github.io/jobdrives/
@@ -14,7 +16,7 @@ Companies post walk-in recruitment drives with a hard seat limit. Candidates see
 | Who | How they join | What they can do |
 |---|---|---|
 | **Job seeker** | *Create account → Find a job*, with email and password or Google | Profile and CV, profile match per role, enrol or join the waitlist, interview slot, token, announcements, questions to the recruiter, result |
-| **Recruiter** | *Create account → Hire for my company*, then **join** an approved company or **register** a new one | Drives with roles, eligibility and FAQs; live roster; approve, shortlist and adjust scores; slots; announcements; check-in desk; rating, notes and outcome; publish results; CSV export; CV bank; share kit (flyer, QR code, link) |
+| **Recruiter** | *Create account → Hire for my company*, then **join** an approved company or **register** a new one | Job openings with applicants and chat; drives with roles, eligibility and FAQs; live roster; approve, shortlist and adjust scores; slots; announcements; check-in desk; rating, notes and outcome; publish results; CSV export; CV bank; share kit (flyer, QR code, link) |
 | **Company admin** | The person who registered the company, or a recruiter made admin | Approve or decline colleagues who ask to join; manage the team; connect the company's Google Drive for a copy of every applicant's CV |
 | **Platform admin** | Created at first start from the server's settings | Approve new companies; pause companies and recruiters; read the audit log |
 
