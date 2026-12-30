@@ -16,6 +16,7 @@ import '../drives/live_roster.dart';
 import '../share/share_kit.dart';
 import 'drive_day.dart';
 import 'drive_form_screen.dart';
+import 'job_form_screen.dart';
 
 /// One drive for its recruiter: details, actions, announcements and the live enrollee list.
 class RecruiterDriveScreen extends ConsumerStatefulWidget {
@@ -53,7 +54,7 @@ class _RecruiterDriveScreenState extends ConsumerState<RecruiterDriveScreen> {
     final next = await AsyncValue.guard(() => _api.roster(widget.driveId));
     if (!mounted) return;
     setState(() => _roster = next);
-    _loadSlots();
+    if (next.value?.drive.isJob == false) _loadSlots();
     if (next.hasValue && _live == null && !next.requireValue.drive.isDraft) _connect();
   }
 
@@ -115,11 +116,11 @@ class _RecruiterDriveScreenState extends ConsumerState<RecruiterDriveScreen> {
         _roster = AsyncData(current.apply(u));
         if (isNew) _fresh.add(u.enrollee!.id);
       });
-      _loadSlots();
+      if (!current.drive.isJob) _loadSlots();
       if (isNew) {
         SemanticsService.sendAnnouncement(
           View.of(context),
-          'New enrollment: ${u.enrollee!.seeker?.name ?? 'a candidate'}',
+          'New ${current.drive.isJob ? 'application' : 'enrollment'}: ${u.enrollee!.seeker?.name ?? 'a candidate'}',
           TextDirection.ltr,
         );
       }
@@ -181,12 +182,15 @@ class _RecruiterDriveScreenState extends ConsumerState<RecruiterDriveScreen> {
   }
 
   Future<void> _announce(Drive d) async {
-    final body = await showDialog<String>(context: context, builder: (_) => const _AnnounceDialog());
+    final body = await showDialog<String>(
+      context: context,
+      builder: (_) => _AnnounceDialog(job: d.isJob),
+    );
     if (body == null || body.isEmpty) return;
     try {
       await _api.announce(d.id, body);
       ref.invalidate(recruiterAnnouncementsProvider(d.id));
-      _say('Sent to everyone enrolled');
+      _say(d.isJob ? 'Sent to every active applicant' : 'Sent to everyone enrolled');
     } catch (e) {
       _say(friendlyError(e));
     }
@@ -237,6 +241,26 @@ class _RecruiterDriveScreenState extends ConsumerState<RecruiterDriveScreen> {
     );
   }
 
+  Future<void> _reject(Enrollee e, bool job) async {
+    if (job) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text('Decline ${e.seeker?.name ?? 'this candidate'}?'),
+          content: const Text(
+            "They get a polite note that you aren't taking this application further, and can't apply to this job again.",
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Decline')),
+          ],
+        ),
+      );
+      if (ok != true) return;
+    }
+    await _replace(() => _api.reject(e.id), job ? 'Declined' : 'Rejected. The slot is free again.');
+  }
+
   Future<void> _openCv(Enrollee e) async {
     try {
       await launchUrl(await _api.cvUrl(e.id), mode: LaunchMode.externalApplication);
@@ -250,7 +274,7 @@ class _RecruiterDriveScreenState extends ConsumerState<RecruiterDriveScreen> {
     final r = _roster.value;
     return Scaffold(
       appBar: AppBar(
-        title: Text(r?.drive.title ?? 'Drive'),
+        title: Text(r?.drive.title ?? ''),
         actions: [
           if (r != null && !r.drive.isDraft)
             Padding(
@@ -259,7 +283,7 @@ class _RecruiterDriveScreenState extends ConsumerState<RecruiterDriveScreen> {
             ),
           if (r != null && !r.drive.isDraft)
             IconButton(
-              tooltip: 'Share drive',
+              tooltip: r.drive.isJob ? 'Share job' : 'Share drive',
               icon: const Icon(Icons.ios_share_rounded),
               onPressed: () => showShareKit(context, r.drive),
             ),
@@ -270,13 +294,13 @@ class _RecruiterDriveScreenState extends ConsumerState<RecruiterDriveScreen> {
           ? FloatingActionButton.extended(
               onPressed: () => _announce(r.drive),
               icon: const Icon(Icons.campaign_outlined),
-              label: const Text('Announce'),
+              label: Text(r.drive.isJob ? 'Message all' : 'Announce'),
             )
           : null,
       body: SafeArea(
         child: AsyncView<Roster>(
           value: _roster,
-          loadingLabel: 'Loading enrollees',
+          loadingLabel: 'Loading candidates',
           onRetry: _load,
           data: (roster) => RefreshIndicator(onRefresh: _load, child: _body(roster)),
         ),
@@ -285,18 +309,25 @@ class _RecruiterDriveScreenState extends ConsumerState<RecruiterDriveScreen> {
   }
 
   Widget _menu(Drive d) => PopupMenuButton<String>(
-    tooltip: 'Drive actions',
+    tooltip: d.isJob ? 'Job actions' : 'Drive actions',
     onSelected: (v) async {
       switch (v) {
         case 'edit':
-          await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DriveFormScreen(existing: d)));
+          await Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => d.isJob ? JobFormScreen(existing: d) : DriveFormScreen(existing: d),
+            ),
+          );
           _load();
         case 'publish':
-          await _driveAction(() => _api.publish(d.id), 'Published. Candidates can enroll now.');
+          await _driveAction(
+            () => _api.publish(d.id),
+            d.isJob ? 'Published. Candidates can apply now.' : 'Published. Candidates can enroll now.',
+          );
         case 'close':
-          await _driveAction(() => _api.close(d.id), 'Enrollment closed');
+          await _driveAction(() => _api.close(d.id), d.isJob ? 'Applications closed' : 'Enrollment closed');
         case 'reopen':
-          await _driveAction(() => _api.reopen(d.id), 'Enrollment reopened');
+          await _driveAction(() => _api.reopen(d.id), d.isJob ? 'Applications reopened' : 'Enrollment reopened');
         case 'share':
           await showShareKit(context, d);
         case 'delete':
@@ -310,11 +341,13 @@ class _RecruiterDriveScreenState extends ConsumerState<RecruiterDriveScreen> {
       }
     },
     itemBuilder: (_) => [
-      if (d.closeReason != 'CUTOFF') const PopupMenuItem(value: 'edit', child: Text('Edit drive')),
+      if (d.isJob || d.closeReason != 'CUTOFF')
+        PopupMenuItem(value: 'edit', child: Text(d.isJob ? 'Edit job' : 'Edit drive')),
       if (d.isDraft) const PopupMenuItem(value: 'publish', child: Text('Publish')),
-      if (d.isOpen) const PopupMenuItem(value: 'close', child: Text('Close enrollment')),
+      if (d.isOpen)
+        PopupMenuItem(value: 'close', child: Text(d.isJob ? 'Stop taking applications' : 'Close enrollment')),
       if (d.status == 'CLOSED' && d.closeReason != 'CUTOFF')
-        const PopupMenuItem(value: 'reopen', child: Text('Reopen enrollment')),
+        PopupMenuItem(value: 'reopen', child: Text(d.isJob ? 'Take applications again' : 'Reopen enrollment')),
       if (d.isDraft) const PopupMenuItem(value: 'delete', child: Text('Delete draft')),
       const PopupMenuItem(value: 'share', child: Text('Share: flyer, QR, link')),
     ],
@@ -322,6 +355,7 @@ class _RecruiterDriveScreenState extends ConsumerState<RecruiterDriveScreen> {
 
   Widget _body(Roster roster) {
     final d = roster.drive;
+    final job = d.isJob;
     final text = Theme.of(context).textTheme;
     var list = roster.enrollees
         .where(
@@ -363,19 +397,27 @@ class _RecruiterDriveScreenState extends ConsumerState<RecruiterDriveScreen> {
                   : PillTone.warn,
             ),
             const SizedBox(width: 8),
-            if (d.manualApproval) const StatusPill(label: 'Manual approval', tone: PillTone.info),
+            if (d.manualApproval && !job) const StatusPill(label: 'Manual approval', tone: PillTone.info),
           ],
         ),
         const SizedBox(height: 8),
-        IconLine(icon: Icons.event, text: '${formatDate(d.date)} · report by ${formatTime(d.reportingTime)}'),
-        IconLine(
-          icon: Icons.schedule,
-          text: 'Interviews ${formatTime(d.startTime)} – ${formatTime(d.endTime)} · ${d.slotSize} per slot',
-        ),
-        IconLine(icon: Icons.place_outlined, text: '${d.venueName}, ${d.venueCityName}'),
-        const SizedBox(height: 8),
-        SlotsBar(drive: d),
-        if (_slots.isNotEmpty) _SlotList(slots: _slots, editable: d.closeReason != 'CUTOFF', onEdit: _retime),
+        if (job) PostingFacts(drive: d),
+        if (job && d.closeReason == 'CUTOFF')
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text('It closed on ${formatDate(d.date)}. Edit the job and choose a later date to open it again.'),
+          ),
+        if (!job) ...[
+          IconLine(icon: Icons.event, text: '${formatDate(d.date)} · report by ${formatTime(d.reportingTime)}'),
+          IconLine(
+            icon: Icons.schedule,
+            text: 'Interviews ${formatTime(d.startTime)} – ${formatTime(d.endTime)} · ${d.slotSize} per slot',
+          ),
+          IconLine(icon: Icons.place_outlined, text: '${d.venueName}, ${d.venueCityName}'),
+          const SizedBox(height: 8),
+          SlotsBar(drive: d),
+          if (_slots.isNotEmpty) _SlotList(slots: _slots, editable: d.closeReason != 'CUTOFF', onEdit: _retime),
+        ],
         if (d.isDraft) ...[
           const SizedBox(height: 16),
           Card(
@@ -384,11 +426,14 @@ class _RecruiterDriveScreenState extends ConsumerState<RecruiterDriveScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('This drive is a draft', style: text.titleMedium),
+                  Text(job ? 'This job is a draft' : 'This drive is a draft', style: text.titleMedium),
                   const Text('Candidates see it once you publish.'),
                   const SizedBox(height: 8),
                   FilledButton(
-                    onPressed: () => _driveAction(() => _api.publish(d.id), 'Published. Candidates can enroll now.'),
+                    onPressed: () => _driveAction(
+                      () => _api.publish(d.id),
+                      d.isJob ? 'Published. Candidates can apply now.' : 'Published. Candidates can enroll now.',
+                    ),
                     child: const Text('Publish now'),
                   ),
                 ],
@@ -396,7 +441,7 @@ class _RecruiterDriveScreenState extends ConsumerState<RecruiterDriveScreen> {
             ),
           ),
         ],
-        if (!d.isDraft) ...[
+        if (!d.isDraft && !job) ...[
           const SizedBox(height: 16),
           _DayTools(
             roster: roster,
@@ -412,21 +457,23 @@ class _RecruiterDriveScreenState extends ConsumerState<RecruiterDriveScreen> {
           ),
         ],
         _AnnouncementList(driveId: d.id),
-        const SectionTitle('Enrollees'),
+        SectionTitle(job ? 'Applicants' : 'Enrollees'),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
             children: [
               for (final (f, label) in [
                 (_Filter.all, 'All ${roster.enrollees.length}'),
-                (_Filter.confirmed, 'Confirmed ${roster.count('CONFIRMED')}'),
-                if (d.manualApproval || roster.count('PENDING') > 0)
+                if (job) (_Filter.pending, 'To review ${roster.count('PENDING')}'),
+                (_Filter.confirmed, '${job ? 'Moving forward' : 'Confirmed'} ${roster.count('CONFIRMED')}'),
+                if (!job && (d.manualApproval || roster.count('PENDING') > 0))
                   (_Filter.pending, 'Pending ${roster.count('PENDING')}'),
-                (_Filter.waitlisted, 'Waitlist ${roster.count('WAITLISTED')}'),
+                if (!job) (_Filter.waitlisted, 'Waitlist ${roster.count('WAITLISTED')}'),
                 (_Filter.shortlisted, 'Shortlisted ${roster.enrollees.where((e) => e.shortlisted).length}'),
-                (_Filter.checkedIn, 'Checked in ${roster.enrollees.where((e) => e.day.checkedIn).length}'),
-                (_Filter.selected, 'Selected ${roster.enrollees.where((e) => e.day.outcome == 'SELECTED').length}'),
-                (_Filter.other, 'Withdrawn / rejected'),
+                if (!job) (_Filter.checkedIn, 'Checked in ${roster.enrollees.where((e) => e.day.checkedIn).length}'),
+                if (!job)
+                  (_Filter.selected, 'Selected ${roster.enrollees.where((e) => e.day.outcome == 'SELECTED').length}'),
+                (_Filter.other, job ? 'Withdrawn / declined' : 'Withdrawn / rejected'),
               ])
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
@@ -442,7 +489,10 @@ class _RecruiterDriveScreenState extends ConsumerState<RecruiterDriveScreen> {
         Align(
           alignment: Alignment.centerLeft,
           child: TextButton.icon(
-            onPressed: () => setState(() => _sort = _Sort.values[(_sort.index + 1) % _Sort.values.length]),
+            onPressed: () => setState(() {
+              final all = job ? const [_Sort.score, _Sort.newest] : _Sort.values;
+              _sort = all[(all.indexOf(_sort) + 1) % all.length];
+            }),
             icon: const Icon(Icons.sort),
             label: Text(switch (_sort) {
               _Sort.score => 'Sorted by match score',
@@ -457,7 +507,9 @@ class _RecruiterDriveScreenState extends ConsumerState<RecruiterDriveScreen> {
             padding: const EdgeInsets.symmetric(vertical: 32),
             child: Text(
               roster.enrollees.isEmpty
-                  ? 'No one has enrolled yet. New enrollments appear here instantly.'
+                  ? job
+                        ? 'No one has applied yet. New applications appear here instantly.'
+                        : 'No one has enrolled yet. New enrollments appear here instantly.'
                   : 'No one in this list.',
               textAlign: TextAlign.center,
               style: text.bodyLarge,
@@ -466,17 +518,21 @@ class _RecruiterDriveScreenState extends ConsumerState<RecruiterDriveScreen> {
         for (final e in list)
           _EnrolleeCard(
             key: ValueKey(e.id),
+            job: job,
             e: e,
             isNew: _fresh.contains(e.id),
-            onApprove: () => _replace(() => _api.approve(e.id), 'Approved'),
-            onReject: () => _replace(() => _api.reject(e.id), 'Rejected. The slot is free again.'),
+            onApprove: () => _replace(
+              () => _api.approve(e.id),
+              job ? 'Moved forward. They have been told, so message them next.' : 'Approved',
+            ),
+            onReject: () => _reject(e, job),
             onShortlist: () => _replace(
               () => _api.adjust(e.id, shortlisted: !e.shortlisted),
               e.shortlisted ? 'Removed from shortlist' : 'Shortlisted',
             ),
             onScore: () => _adjustScore(e),
             onAssess: () => _assess(e),
-            onCheckIn: e.status == 'CONFIRMED'
+            onCheckIn: !job && e.status == 'CONFIRMED'
                 ? () => _replace(
                     () => _api.checkIn(e.id, arrived: !e.day.checkedIn),
                     e.day.checkedIn ? 'Check-in undone' : 'Checked in',
@@ -585,6 +641,7 @@ class _AnnouncementList extends ConsumerWidget {
 class _EnrolleeCard extends StatelessWidget {
   const _EnrolleeCard({
     super.key,
+    required this.job,
     required this.e,
     required this.isNew,
     required this.onApprove,
@@ -598,6 +655,7 @@ class _EnrolleeCard extends StatelessWidget {
     required this.onSlot,
   });
 
+  final bool job;
   final Enrollee e;
   final bool isNew;
   final VoidCallback onApprove, onReject, onShortlist, onScore, onAssess, onCv, onMessage;
@@ -630,7 +688,7 @@ class _EnrolleeCard extends StatelessWidget {
                     children: [
                       Row(
                         children: [
-                          if (e.day.tokenNo != null) ...[
+                          if (!job && e.day.tokenNo != null) ...[
                             Text('#${e.day.tokenNo}', style: text.titleMedium?.copyWith(color: scheme.primary)),
                             const SizedBox(width: 6),
                           ],
@@ -642,7 +700,7 @@ class _EnrolleeCard extends StatelessWidget {
                           if (isNew) ...[const SizedBox(width: 6), const StatusPill(label: 'New', tone: PillTone.info)],
                         ],
                       ),
-                      Text(e.roleName, style: text.bodyMedium),
+                      if (!job) Text(e.roleName, style: text.bodyMedium),
                     ],
                   ),
                 ),
@@ -671,7 +729,7 @@ class _EnrolleeCard extends StatelessWidget {
               runSpacing: 6,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                EnrollmentStatusPill(status: e.status, waitlistPosition: e.waitlistPosition),
+                EnrollmentStatusPill(status: e.status, waitlistPosition: e.waitlistPosition, job: job),
                 if (e.day.checkedIn) const StatusPill(label: 'Checked in', tone: PillTone.good, icon: Icons.how_to_reg),
                 if (e.day.outcome != null)
                   StatusPill(
@@ -703,7 +761,7 @@ class _EnrolleeCard extends StatelessWidget {
                   const StatusPill(label: 'Reconfirmed', tone: PillTone.good, icon: Icons.check)
                 else if (e.reconfirmationRequested && e.status == 'CONFIRMED')
                   const StatusPill(label: 'Not reconfirmed yet', tone: PillTone.warn),
-                Text('Enrolled ${formatWhen(e.enrolledAt)}', style: text.bodySmall),
+                Text('${job ? 'Applied' : 'Enrolled'} ${formatWhen(e.enrolledAt)}', style: text.bodySmall),
               ],
             ),
             if (e.scoreOverride != null && e.overrideReason != null) ...[
@@ -720,16 +778,17 @@ class _EnrolleeCard extends StatelessWidget {
               runSpacing: 4,
               children: [
                 if (e.status == 'PENDING') ...[
-                  FilledButton(onPressed: onApprove, child: const Text('Approve')),
-                  OutlinedButton(onPressed: onReject, child: const Text('Reject')),
-                ],
+                  FilledButton(onPressed: onApprove, child: Text(job ? 'Move forward' : 'Approve')),
+                  OutlinedButton(onPressed: onReject, child: Text(job ? 'Decline' : 'Reject')),
+                ] else if (job && e.status == 'CONFIRMED')
+                  OutlinedButton(onPressed: onReject, child: const Text('Decline')),
                 if (onCheckIn != null)
                   TextButton.icon(
                     onPressed: onCheckIn,
                     icon: Icon(e.day.checkedIn ? Icons.undo : Icons.how_to_reg_outlined),
                     label: Text(e.day.checkedIn ? 'Undo check-in' : 'Check in'),
                   ),
-                if (e.status == 'CONFIRMED')
+                if (!job && e.status == 'CONFIRMED')
                   TextButton.icon(
                     onPressed: onAssess,
                     icon: const Icon(Icons.grading_rounded),
@@ -775,7 +834,9 @@ class _EnrolleeCard extends StatelessWidget {
 
 /// Dialogs own their text controllers, so nothing is disposed while the closing animation still uses it.
 class _AnnounceDialog extends StatefulWidget {
-  const _AnnounceDialog();
+  const _AnnounceDialog({required this.job});
+
+  final bool job;
 
   @override
   State<_AnnounceDialog> createState() => _AnnounceDialogState();
@@ -792,14 +853,18 @@ class _AnnounceDialogState extends State<_AnnounceDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Announcement'),
+    title: Text(widget.job ? 'Message every active applicant' : 'Announcement'),
     content: TextField(
       controller: _controller,
       autofocus: true,
       minLines: 2,
       maxLines: 5,
       maxLength: 1000,
-      decoration: const InputDecoration(hintText: 'Report at 9:00 at Gate 2. Bring a printed CV.'),
+      decoration: InputDecoration(
+        hintText: widget.job
+            ? 'We are reading applications this week and will write to you by Friday.'
+            : 'Report at 9:00 at Gate 2. Bring a printed CV.',
+      ),
     ),
     actions: [
       TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),

@@ -222,7 +222,7 @@ public class DriveConnectorService {
 
 	private record Job(UUID id, UUID companyId, int attempts, String folderId, String tokenEnc, String storageKey,
 			String fileName, String mime, String fullName, String roleName, String title, Timestamp startsAt,
-			String email) {
+			boolean job, String email) {
 	}
 
 	/** One CV, in its own transaction. Returns false when nothing is due. */
@@ -230,7 +230,8 @@ public class DriveConnectorService {
 		Instant now = clock.instant();
 		List<Job> due = jdbc.sql("""
 				select x.id, x.company_id, x.attempts, c.drive_folder_id as folder_id, c.drive_token_enc as token_enc,
-				       cv.storage_key, cv.file_name, cv.mime, p.full_name, r.name as role_name, d.title, d.starts_at,
+				       cv.storage_key, cv.file_name, cv.mime, p.full_name, r.name as role_name, d.title,
+				       case when d.kind = 'JOB' then e.enrolled_at else d.starts_at end as starts_at, d.kind = 'JOB' as job,
 				       u.email
 				from cv_exports x
 				join companies c on c.id = x.company_id
@@ -257,8 +258,9 @@ public class DriveConnectorService {
 			String token = accessToken(j.companyId(), j.tokenEnc());
 			String day = j.startsAt().toInstant().atZone(ZoneId.of("Asia/Kolkata")).toLocalDate().toString();
 			String ext = j.fileName().contains(".") ? j.fileName().substring(j.fileName().lastIndexOf('.')) : "";
-			String name = safe(j.fullName()) + " - " + safe(j.roleName()) + " - " + safe(j.title()) + " - " + day + ext;
-			String description = "Applied for " + j.roleName() + " at " + j.title() + " on " + day + ". Email: "
+			String name = safe(j.fullName()) + " - " + safe(j.roleName()) + " - " + (j.job() ? "" : safe(j.title()) + " - ")
+					+ day + ext;
+			String description = "Applied for " + j.roleName() + (j.job() ? "" : " at " + j.title()) + " on " + day + ". Email: "
 					+ (j.email() == null ? "-" : j.email()) + ". Copied by JobDrives.";
 			String fileId = google.upload(token, j.folderId(), name, j.mime(), storage.get(j.storageKey()), description);
 			finish(j.id(), "DONE", fileId, null);

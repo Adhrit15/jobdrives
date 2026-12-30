@@ -45,15 +45,27 @@ PillTone toneFor(String status) => switch (status) {
   _ => PillTone.muted,
 };
 
+String applicationLabel(String status) => switch (status) {
+  'PENDING' => 'Applied',
+  'CONFIRMED' => 'Moving forward',
+  'REJECTED' => 'Not taken forward',
+  _ => 'Withdrawn',
+};
+
 class EnrollmentStatusPill extends StatelessWidget {
-  const EnrollmentStatusPill({super.key, required this.status, this.waitlistPosition});
+  const EnrollmentStatusPill({super.key, required this.status, this.waitlistPosition, this.job = false});
 
   final String status;
   final int? waitlistPosition;
 
+  /// A job application, which is worded differently from a place at a drive.
+  final bool job;
+
   @override
   Widget build(BuildContext context) {
-    final label = status == 'WAITLISTED' && waitlistPosition != null
+    final label = job
+        ? applicationLabel(status)
+        : status == 'WAITLISTED' && waitlistPosition != null
         ? 'Waitlist #$waitlistPosition'
         : statusLabel(status);
     return StatusPill(label: label, tone: toneFor(status));
@@ -167,6 +179,74 @@ class DateTile extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The square at the start of a card: a drive's date, or a briefcase for a job.
+class PostingTile extends StatelessWidget {
+  const PostingTile({super.key, required this.drive});
+
+  final Drive drive;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!drive.isJob) return DateTile(date: drive.date);
+    return ExcludeSemantics(
+      child: Container(
+        width: 54,
+        height: 54,
+        decoration: BoxDecoration(color: Brand.lime, borderRadius: BorderRadius.circular(14)),
+        child: const Icon(Icons.work_outline, color: Brand.ink, size: 28),
+      ),
+    );
+  }
+}
+
+/// When and where for a drive; terms, pay and closing date for a job.
+class PostingFacts extends StatelessWidget {
+  const PostingFacts({super.key, required this.drive, this.showSeats = true});
+
+  final Drive drive;
+  final bool showSeats;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = drive;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (d.isJob) ...[
+          IconLine(icon: Icons.place_outlined, text: d.jobLine),
+          if (d.salary.isNotEmpty) IconLine(icon: Icons.payments_outlined, text: d.salary),
+          IconLine(
+            icon: Icons.event,
+            text: d.status == 'CLOSED' ? 'Applications closed' : 'Apply by ${formatDate(d.date)}',
+          ),
+        ] else ...[
+          IconLine(icon: Icons.schedule, text: '${formatDate(d.date)} · report by ${formatTime(d.reportingTime)}'),
+          IconLine(icon: Icons.place_outlined, text: '${d.venueName}, ${d.venueCityName}'),
+          if (showSeats) ...[const SizedBox(height: 12), SlotsBar(drive: d)],
+        ],
+      ],
+    );
+  }
+}
+
+/// All, walk-in drives or jobs.
+class PostingFilterChips extends StatelessWidget {
+  const PostingFilterChips({super.key, required this.value, required this.onChanged});
+
+  final PostingFilter value;
+  final ValueChanged<PostingFilter> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: 8,
+    runSpacing: 4,
+    children: [
+      for (final f in PostingFilter.values)
+        ChoiceChip(label: Text(f.label), selected: value == f, onSelected: (_) => onChanged(f)),
+    ],
+  );
 }
 
 /// The seeker's interview slot: a charcoal card with the time in lime, so it stands out (D-70).

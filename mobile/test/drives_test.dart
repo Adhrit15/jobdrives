@@ -83,7 +83,7 @@ void main() {
 
       await tester.pageBack();
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Enrolled'));
+      await tester.tap(find.text('Applied'));
       await tester.pumpAndSettle();
       expect(find.text('10:42 am – 11:24 am'), findsOneWidget, reason: 'the Enrolled tab shows it too');
     });
@@ -102,7 +102,7 @@ void main() {
       final store = MemoryTokenStore('saved');
       auth.refreshable['saved'] = sessionFor(Role.seeker, phone: '+919876543210');
       await pumpApp(tester, api: auth, store: store, seekerDriveApi: drives, notificationApi: notices);
-      await tester.tap(find.text('Enrolled'));
+      await tester.tap(find.text('Applied'));
       await tester.pumpAndSettle();
       expect(find.text('10:00 am – 10:42 am'), findsOneWidget);
 
@@ -150,12 +150,14 @@ void main() {
       final store = MemoryTokenStore('saved');
       auth.refreshable['saved'] = sessionFor(Role.recruiter, email: 'priya@wipro.com');
       await pumpApp(tester, api: auth, store: store, recruiterApi: recruiter, live: (_) => live, size: size);
-      expect(find.text('My drives'), findsOneWidget);
+      expect(find.text('Jobs and drives'), findsOneWidget);
     }
 
     testWidgets('creates a drive with two roles on a 360dp phone', (tester) async {
       await openHome(tester);
-      await tester.tap(find.text('New drive'));
+      await tester.tap(find.text('Post'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Walk-in drive'));
       await tester.pumpAndSettle();
 
       Future<void> type(Finder f, String text) async {

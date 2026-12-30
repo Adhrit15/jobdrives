@@ -33,7 +33,7 @@ class PublicDriveScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const BrandMark(size: 18),
         leading: IconButton(
-          tooltip: 'All open drives',
+          tooltip: 'All openings',
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.canPop() ? context.pop() : context.go('/drives'),
         ),
@@ -54,7 +54,7 @@ class PublicDriveScreen extends ConsumerWidget {
             constraints: const BoxConstraints(maxWidth: 720),
             child: AsyncView<Drive>(
               value: value,
-              loadingLabel: 'Loading the drive',
+              loadingLabel: 'Loading',
               onRetry: () => ref.invalidate(publicDriveProvider(driveId)),
               data: (d) => _Body(drive: d, signedIn: signedIn),
             ),
@@ -82,20 +82,23 @@ class _Body extends StatelessWidget {
         const SizedBox(height: 4),
         Text(d.title, style: text.headlineSmall),
         const SizedBox(height: 8),
-        IconLine(icon: Icons.event, text: formatDate(d.date)),
-        IconLine(
-          icon: Icons.schedule,
-          text:
-              'Report by ${formatTime(d.reportingTime)} · interviews ${formatTime(d.startTime)} – ${formatTime(d.endTime)} (India time)',
-        ),
-        IconLine(icon: Icons.place_outlined, text: '${d.venueName}\n${d.venueAddress}, ${d.venueCityName}'),
-        const SizedBox(height: 12),
-        SlotsBar(drive: d),
+        if (d.isJob) PostingFacts(drive: d),
+        if (!d.isJob) ...[
+          IconLine(icon: Icons.event, text: formatDate(d.date)),
+          IconLine(
+            icon: Icons.schedule,
+            text:
+                'Report by ${formatTime(d.reportingTime)} · interviews ${formatTime(d.startTime)} – ${formatTime(d.endTime)} (India time)',
+          ),
+          IconLine(icon: Icons.place_outlined, text: '${d.venueName}\n${d.venueAddress}, ${d.venueCityName}'),
+          const SizedBox(height: 12),
+          SlotsBar(drive: d),
+        ],
         const SizedBox(height: 16),
         DriveInfoSections(drive: d),
-        const SectionTitle('About the drive'),
+        SectionTitle(d.isJob ? 'About the job' : 'About the drive'),
         Text(d.description, style: text.bodyLarge),
-        const SectionTitle('Roles'),
+        SectionTitle(d.isJob ? 'What they look for' : 'Roles'),
         for (final r in d.roles)
           Card(
             child: Padding(
@@ -103,16 +106,16 @@ class _Body extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(r.name, style: text.titleMedium),
-                  const SizedBox(height: 2),
+                  if (!d.isJob) ...[Text(r.name, style: text.titleMedium), const SizedBox(height: 2)],
                   Text(
                     [
                       '${r.openings} opening${r.openings == 1 ? '' : 's'}',
                       if (r.requiredSkills.isNotEmpty) r.requiredSkills.map((s) => s.name).join(', '),
+                      if (d.isJob && r.minExperienceMonths > 0) '${r.minExperienceMonths} months experience',
                     ].join(' · '),
                     style: text.bodyMedium,
                   ),
-                  if (!signedIn && (d.isOpen || d.isFull)) ...[
+                  if (!d.isJob && !signedIn && (d.isOpen || d.isFull)) ...[
                     const SizedBox(height: 10),
                     FilledButton(
                       onPressed: () => _go(context, '/sign-up', d.id),
@@ -158,7 +161,11 @@ class _EnrollBar extends ConsumerWidget {
         children: [
           const Icon(Icons.info_outline),
           const SizedBox(width: 10),
-          const Expanded(child: Text('You\'re signed in as staff. Candidates see an Enroll button here.')),
+          Expanded(
+            child: Text(
+              'You\'re signed in as staff. Candidates see ${drive.isJob ? 'an Apply' : 'an Enroll'} button here.',
+            ),
+          ),
           TextButton(
             onPressed: () async {
               returnToDrive = drive.id;
@@ -169,7 +176,11 @@ class _EnrollBar extends ConsumerWidget {
         ],
       );
     } else if (!open) {
-      child = Text('Enrolment for this drive is closed.', textAlign: TextAlign.center, style: text.titleSmall);
+      child = Text(
+        drive.isJob ? 'This job is no longer taking applications.' : 'Enrolment for this drive is closed.',
+        textAlign: TextAlign.center,
+        style: text.titleSmall,
+      );
     } else {
       child = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -179,11 +190,18 @@ class _EnrollBar extends ConsumerWidget {
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
             onPressed: () => _go(context, '/sign-up', drive.id),
             icon: const Icon(Icons.how_to_reg),
-            label: Text(drive.isFull ? 'Join the waitlist' : 'Enroll in this drive'),
+            label: Text(
+              drive.isJob
+                  ? 'Apply for this job'
+                  : drive.isFull
+                  ? 'Join the waitlist'
+                  : 'Enroll in this drive',
+            ),
           ),
           const SizedBox(height: 4),
           Text(
-            'Free. Takes a minute: create an account, add your details and CV, pick your role.',
+            'Free. Takes a minute: create an account, add your details and CV, '
+            '${drive.isJob ? 'and apply' : 'pick your role'}.',
             textAlign: TextAlign.center,
             style: text.bodySmall,
           ),

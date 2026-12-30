@@ -107,7 +107,7 @@ void main() {
       expect(p.experienceMonths, 18);
       expect(p.degreeOther, isNull);
 
-      expect(find.text('Job drives'), findsOneWidget);
+      expect(find.text('Jobs and drives'), findsOneWidget);
       await tester.tap(find.text('Profile'));
       await tester.pumpAndSettle();
       expect(find.text('Hello, Ravi'), findsOneWidget);

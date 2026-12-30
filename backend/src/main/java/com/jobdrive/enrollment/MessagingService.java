@@ -30,7 +30,7 @@ public class MessagingService {
 	}
 
 	public record Thread(UUID enrollmentId, String driveTitle, String roleName, String seekerName, String status,
-			List<Message> messages) {
+			List<Message> messages, boolean job) {
 	}
 
 	private final JdbcClient jdbc;
@@ -132,8 +132,9 @@ public class MessagingService {
 		EnrollmentService.Row e = enrollments.mine(seekerId, enrollmentId);
 		insert(enrollmentId, seekerId, "SEEKER", body);
 		// Every recruiter of the company is notified: they share the drive (D-54).
-		UUID company = store.find(e.driveId()).orElseThrow().companyId();
-		String title = "Question from a candidate";
+		DriveStore.DriveRow d = store.find(e.driveId()).orElseThrow();
+		UUID company = d.companyId();
+		String title = d.isJob() ? "Message from an applicant" : "Question from a candidate";
 		for (UUID r : jdbc.sql("select user_id from recruiter_profiles where company_id = :c and status = 'ACTIVE'").param("c", company)
 			.query(UUID.class)
 			.list()) {
@@ -174,13 +175,13 @@ public class MessagingService {
 					rs.getTimestamp(4).toInstant(), viewer.equals(rs.getString(2))))
 			.list();
 		return jdbc.sql("""
-				select d.title, r.name, p.full_name, e.status from enrollments e
+				select d.title, r.name, p.full_name, e.status, d.kind = 'JOB' from enrollments e
 				join drives d on d.id = e.drive_id join drive_roles r on r.id = e.role_id
 				left join seeker_profiles p on p.user_id = e.seeker_id where e.id = :e
 				""")
 			.param("e", enrollmentId)
 			.query((rs, n) -> new Thread(enrollmentId, rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
-					messages))
+					messages, rs.getBoolean(5)))
 			.single();
 	}
 

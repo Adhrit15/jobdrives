@@ -52,12 +52,12 @@ const _privacy = [
   ),
   (
     'Why',
-    'To show you drives you are eligible for and how well you match, to let you enroll, and to send you '
+    'To show you jobs and drives you are eligible for and how well you match, to let you apply and enroll, and to send you '
         'notices about your enrollment, interview slot and result.',
   ),
   (
     'Who sees your CV',
-    'Only recruiters of a company whose drive you apply to. When you apply, that company may keep a copy '
+    'Only recruiters of a company whose drive or job you apply to. When you apply, that company may keep a copy '
         'of your CV in its own records, including its Google Drive, and may find it later by keywords when '
         'it has a new opening. Companies are responsible for the copies they keep.',
   ),
@@ -69,7 +69,7 @@ const _privacy = [
   ),
   (
     'Your choices',
-    'You can edit your profile, replace or delete your CV, withdraw from a drive, and delete your account '
+    'You can edit your profile, replace or delete your CV, withdraw from a drive or job, and delete your account '
         'at any time from your profile. Deleting your account removes your profile and CV from JobDrives.',
   ),
   ('Contact', 'Questions about your data: contact $companyName through $companyUrl.'),
@@ -78,8 +78,8 @@ const _privacy = [
 const _terms = [
   (
     'Using JobDrives',
-    'JobDrives lists walk-in recruitment drives run by registered companies. Use it only for genuine job '
-        'search and hiring. Don\'t create fake accounts, companies or drives.',
+    'JobDrives lists jobs and walk-in recruitment drives posted by registered companies. Use it only for genuine job '
+        'search and hiring. Don\'t create fake accounts, companies, jobs or drives.',
   ),
   (
     'Companies and recruiters',
@@ -89,7 +89,7 @@ const _terms = [
   ),
   (
     'No fees for candidates',
-    'Enrolling in a drive is free. JobDrives never asks candidates for money; report any drive that does.',
+    'Applying and enrolling are free. JobDrives never asks candidates for money; report any job or drive that does.',
   ),
   (
     'Availability',

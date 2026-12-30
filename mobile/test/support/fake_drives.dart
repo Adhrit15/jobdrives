@@ -54,6 +54,35 @@ Drive sampleDrive({
   faqs: const [Faq('What should I bring?', 'Two copies of your CV and an ID.')],
 );
 
+/// A job opening (D-84), as the server sends it.
+Drive sampleJob({String id = 'j1', String status = 'OPEN', String? closeReason, int active = 1}) => Drive(
+  id: id,
+  companyName: 'BhaskyITSolutions',
+  title: 'Backend Developer',
+  description: 'Build Java services with a small team.',
+  venueName: '',
+  venueAddress: '',
+  venueCity: 'BENGALURU',
+  venueCityName: 'Bengaluru',
+  date: DateTime(2027, 1, 20),
+  startTime: '23:59:00',
+  reportingTime: '23:59:00',
+  endTime: '23:59:00',
+  slotSize: 10,
+  enrollmentCap: 5000,
+  approvalMode: 'MANUAL',
+  status: status,
+  closeReason: closeReason,
+  activeCount: active,
+  slotsLeft: 5000 - active,
+  roles: [sampleRole('r1', 'Backend Developer')],
+  faqs: const [],
+  kind: 'JOB',
+  employmentType: 'FULL_TIME',
+  workMode: 'HYBRID',
+  salary: '6 to 9 LPA',
+);
+
 const sampleMatch = Match(
   score: 82,
   requiredPct: 100,
@@ -227,6 +256,19 @@ class FakeRecruiterApi implements RecruiterApi {
     list.add(d);
     return d;
   }
+
+  final List<Map<String, dynamic>> createdJobs = [];
+
+  @override
+  Future<Drive> createJob(Map<String, dynamic> body) async {
+    createdJobs.add(body);
+    final d = sampleJob(id: 'job${createdJobs.length}', status: 'DRAFT', active: 0);
+    list.add(d);
+    return d;
+  }
+
+  @override
+  Future<Drive> updateJob(String id, Map<String, dynamic> body) async => drive(id);
 
   @override
   Future<Drive> update(String id, Map<String, dynamic> body) async => drive(id);

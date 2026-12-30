@@ -197,7 +197,8 @@ public class EnrollmentQueries implements SeekerDriveService.EnrollmentLookup {
 				            and w.enrolled_at < e.enrolled_at) end as pos
 				from enrollments e join drive_roles r on r.id = e.role_id join drives d on d.id = e.drive_id
 				left join interview_slots sl on sl.id = e.slot_id
-				where e.seeker_id = :s order by d.starts_at desc, e.enrolled_at desc
+				where e.seeker_id = :s
+				order by case when d.kind = 'JOB' then e.enrolled_at else d.starts_at end desc, e.enrolled_at desc
 				""".formatted(InterviewSlot.columns("sl")))
 			.param("s", seekerId)
 			.query((rs, n) -> new R(rs.getObject("id", UUID.class), rs.getObject("drive_id", UUID.class),

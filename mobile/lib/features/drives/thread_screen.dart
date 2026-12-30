@@ -78,7 +78,11 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(title),
-            if (t != null) Text('${t.driveTitle} · ${t.roleName}', style: Theme.of(context).textTheme.bodySmall),
+            if (t != null)
+              Text(
+                t.job ? t.driveTitle : '${t.driveTitle} · ${t.roleName}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
           ],
         ),
       ),
@@ -97,6 +101,8 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
                           child: Text(
                             widget.asRecruiter
                                 ? 'No messages yet. Write to this candidate.'
+                                : t.job
+                                ? 'Ask about the job or tell the recruiter why you fit. They will reply here.'
                                 : 'Ask about the venue, timing or what to bring. The recruiter will reply here.',
                             textAlign: TextAlign.center,
                           ),

@@ -63,6 +63,26 @@ class DriveRole {
   );
 }
 
+const employmentTypes = {
+  'FULL_TIME': 'Full-time',
+  'PART_TIME': 'Part-time',
+  'INTERNSHIP': 'Internship',
+  'CONTRACT': 'Contract',
+};
+const workModes = {'ONSITE': 'On site', 'HYBRID': 'Hybrid', 'REMOTE': 'Remote'};
+
+/// Which postings a list shows.
+enum PostingFilter {
+  all('All'),
+  drives('Walk-in drives'),
+  jobs('Jobs');
+
+  const PostingFilter(this.label);
+  final String label;
+
+  bool accepts(Drive d) => this == all || d.isJob == (this == jobs);
+}
+
 class Drive {
   const Drive({
     required this.id,
@@ -91,6 +111,10 @@ class Drive {
     this.contactNote = '',
     this.mapUrl,
     this.resultsPublishedAt,
+    this.kind = 'DRIVE',
+    this.employmentType,
+    this.workMode,
+    this.salary = '',
   });
 
   final String id;
@@ -128,11 +152,30 @@ class Drive {
   /// Set once the recruiter publishes results to candidates (D-73).
   final DateTime? resultsPublishedAt;
 
+  /// DRIVE (walk-in) or JOB: an opening people just apply to (D-84). For a job, [date] is the last
+  /// day to apply, there is one role, and the venue, times and seats mean nothing.
+  final String kind;
+  final String? employmentType;
+  final String? workMode;
+  final String salary;
+
+  bool get isJob => kind == 'JOB';
+
+  /// "Full-time · Hybrid, Bengaluru"
+  String get jobLine {
+    final type = employmentTypes[employmentType] ?? 'Job';
+    return switch (workMode) {
+      'REMOTE' => '$type · Remote',
+      'HYBRID' => '$type · Hybrid, $venueCityName',
+      _ => '$type · $venueCityName',
+    };
+  }
+
   bool get resultsPublished => resultsPublishedAt != null;
 
   bool get isOpen => status == 'OPEN';
   bool get isDraft => status == 'DRAFT';
-  bool get isFull => slotsLeft == 0 && (isOpen || closeReason == 'CAP_REACHED');
+  bool get isFull => !isJob && slotsLeft == 0 && (isOpen || closeReason == 'CAP_REACHED');
   bool get manualApproval => approvalMode == 'MANUAL';
 
   DriveRole? role(String id) {
@@ -170,6 +213,10 @@ class Drive {
         contactNote: contactNote,
         mapUrl: mapUrl,
         resultsPublishedAt: resultsPublishedAt,
+        kind: kind,
+        employmentType: employmentType,
+        workMode: workMode,
+        salary: salary,
       );
 
   factory Drive.fromJson(Map<String, dynamic> j) => Drive(
@@ -199,6 +246,10 @@ class Drive {
     contactNote: (j['contactNote'] as String?) ?? '',
     mapUrl: j['mapUrl'] as String?,
     resultsPublishedAt: j['resultsPublishedAt'] == null ? null : DateTime.parse(j['resultsPublishedAt'] as String),
+    kind: (j['kind'] as String?) ?? 'DRIVE',
+    employmentType: j['employmentType'] as String?,
+    workMode: j['workMode'] as String?,
+    salary: (j['salary'] as String?) ?? '',
   );
 }
 
@@ -387,6 +438,7 @@ class BrowseFilters {
     if (city != null) 'city': city,
     if (eligibleOnly) 'eligibleOnly': 'true',
     'sort': sortByDate ? 'date' : 'match',
+    'kind': 'ALL',
   };
 
   @override
@@ -723,13 +775,22 @@ class ThreadMessage {
 }
 
 class MessageThread {
-  const MessageThread(this.enrollmentId, this.driveTitle, this.roleName, this.seekerName, this.status, this.messages);
+  const MessageThread(
+    this.enrollmentId,
+    this.driveTitle,
+    this.roleName,
+    this.seekerName,
+    this.status,
+    this.messages, {
+    this.job = false,
+  });
   final String enrollmentId;
   final String driveTitle;
   final String roleName;
   final String? seekerName;
   final String status;
   final List<ThreadMessage> messages;
+  final bool job;
   factory MessageThread.fromJson(Map<String, dynamic> j) => MessageThread(
     j['enrollmentId'] as String,
     j['driveTitle'] as String,
@@ -737,6 +798,7 @@ class MessageThread {
     j['seekerName'] as String?,
     j['status'] as String,
     _list(j['messages'], ThreadMessage.fromJson),
+    job: (j['job'] as bool?) ?? false,
   );
 }
 

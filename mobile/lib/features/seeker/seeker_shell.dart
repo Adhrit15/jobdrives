@@ -78,7 +78,7 @@ class _SeekerShellState extends ConsumerState<SeekerShell> {
       );
   }
 
-  static const _titles = ['Job drives', 'Enrolled', 'Alerts', 'Your profile'];
+  static const _titles = ['Jobs and drives', 'Your applications', 'Alerts', 'Your profile'];
 
   @override
   Widget build(BuildContext context) {
@@ -121,12 +121,12 @@ class _SeekerShellState extends ConsumerState<SeekerShell> {
             const NavigationDestination(
               icon: Icon(Icons.work_outline),
               selectedIcon: Icon(Icons.work),
-              label: 'Drives',
+              label: 'Openings',
             ),
             const NavigationDestination(
               icon: Icon(Icons.event_available_outlined),
               selectedIcon: Icon(Icons.event_available),
-              label: 'Enrolled',
+              label: 'Applied',
             ),
             NavigationDestination(
               icon: Badge(

@@ -151,7 +151,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                         ],
                       ),
                       SizedBox(height: compact ? 20 : 36),
-                      const Eyebrow('Walk-in job drives', onDark: true),
+                      const Eyebrow('Jobs and walk-in drives', onDark: true),
                       const SizedBox(height: 10),
                       Semantics(
                         header: true,

@@ -28,6 +28,8 @@ class _BrowseViewState extends ConsumerState<BrowseView> {
     super.dispose();
   }
 
+  PostingFilter _show = PostingFilter.all;
+
   void _update(BrowseFilters f) => ref.read(browseFiltersProvider.notifier).set(f);
 
   @override
@@ -39,7 +41,7 @@ class _BrowseViewState extends ConsumerState<BrowseView> {
     final text = Theme.of(context).textTheme;
     final cities = ref.watch(profileOptionsProvider).value?.cities ?? const [];
 
-    final count = browse.value?.drives.length;
+    final count = browse.value?.drives.where((x) => _show.accepts(x.drive)).length;
     return RefreshIndicator(
       onRefresh: () => ref.refresh(browseProvider.future),
       child: ListView(
@@ -54,10 +56,10 @@ class _BrowseViewState extends ConsumerState<BrowseView> {
                 const SizedBox(height: 6),
                 Text(
                   count == null
-                      ? 'Find your next walk-in.'
+                      ? 'Find your next job.'
                       : count == 1
-                      ? '1 open drive for you.'
-                      : '$count open drives for you.',
+                      ? '1 opening for you.'
+                      : '$count openings for you.',
                   style: text.headlineMedium?.copyWith(color: Colors.white),
                 ),
                 const SizedBox(height: 16),
@@ -65,8 +67,8 @@ class _BrowseViewState extends ConsumerState<BrowseView> {
                   controller: _search,
                   textInputAction: TextInputAction.search,
                   decoration: InputDecoration(
-                    hintText: 'Search roles or drives',
-                    labelText: 'Search roles or drives',
+                    hintText: 'Search jobs or drives',
+                    labelText: 'Search jobs or drives',
                     floatingLabelBehavior: FloatingLabelBehavior.never,
                     fillColor: Colors.white,
                     prefixIcon: const Icon(Icons.search, color: Brand.ink),
@@ -95,8 +97,12 @@ class _BrowseViewState extends ConsumerState<BrowseView> {
               ],
             ),
           ),
+          const SizedBox(height: 12),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: PostingFilterChips(value: _show, onChanged: (f) => setState(() => _show = f)),
+          ),
           const SizedBox(height: 4),
-          const SizedBox(height: 8),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Wrap(
@@ -157,18 +163,18 @@ class _BrowseViewState extends ConsumerState<BrowseView> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (!b.hasCv) const _AddCvBanner(),
-                  if (b.drives.isEmpty)
+                  if (!b.drives.any((x) => _show.accepts(x.drive)))
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 32),
                       child: Text(
                         filters == const BrowseFilters()
-                            ? 'No open drives right now. Check back soon.'
-                            : 'No drives match these filters.',
+                            ? 'Nothing open here right now. Check back soon.'
+                            : 'Nothing matches these filters.',
                         textAlign: TextAlign.center,
                         style: text.bodyLarge,
                       ),
                     ),
-                  for (final d in b.drives)
+                  for (final d in b.drives.where((x) => _show.accepts(x.drive)))
                     DriveCard(item: d, onTap: () => context.push('/seeker/drives/${d.drive.id}')),
                 ],
               ),
@@ -196,7 +202,7 @@ class _AddCvBanner extends StatelessWidget {
           Text('See how well you match', style: text.titleMedium?.copyWith(color: Brand.ink)),
           const SizedBox(height: 4),
           Text(
-            'Upload your CV to get a profile match for every role. You need a CV to enroll.',
+            'Upload your CV to get a profile match for every role. You need a CV to apply.',
             style: text.bodyMedium?.copyWith(color: Brand.ink),
           ),
           const SizedBox(height: 12),
@@ -237,7 +243,7 @@ class DriveCard extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  DateTile(date: d.date),
+                  PostingTile(drive: d),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(
@@ -257,10 +263,7 @@ class DriveCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 12),
-              IconLine(icon: Icons.schedule, text: '${formatDate(d.date)} · report by ${formatTime(d.reportingTime)}'),
-              IconLine(icon: Icons.place_outlined, text: '${d.venueName}, ${d.venueCityName}'),
-              const SizedBox(height: 12),
-              SlotsBar(drive: d),
+              PostingFacts(drive: d),
               const SizedBox(height: 12),
               Wrap(
                 spacing: 6,
@@ -268,15 +271,17 @@ class DriveCard extends StatelessWidget {
                 children: [
                   for (final r in d.roles)
                     Chip(
-                      label: Text('${r.name} · ${r.openings}'),
+                      label: Text(
+                        d.isJob ? '${r.openings} opening${r.openings == 1 ? '' : 's'}' : '${r.name} · ${r.openings}',
+                      ),
                       visualDensity: VisualDensity.compact,
                       backgroundColor: scheme.surfaceContainerLow,
                     ),
                 ],
               ),
-              if (me != null && me.isActive) ...[
+              if (me != null && (me.isActive || d.isJob)) ...[
                 const SizedBox(height: 10),
-                EnrollmentStatusPill(status: me.status, waitlistPosition: me.waitlistPosition),
+                EnrollmentStatusPill(status: me.status, waitlistPosition: me.waitlistPosition, job: d.isJob),
               ],
             ],
           ),

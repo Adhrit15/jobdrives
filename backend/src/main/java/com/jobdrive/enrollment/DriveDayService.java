@@ -65,6 +65,7 @@ public class DriveDayService {
 	@Transactional
 	public EnrollmentQueries.Enrollee checkIn(UUID recruiterId, UUID enrollmentId, boolean arrived) {
 		EnrollmentService.Row e = enrollments.forRecruiter(recruiterId, enrollmentId);
+		requireDrive(drives.find(e.driveId()).orElseThrow());
 		if (!"CONFIRMED".equals(e.status())) {
 			throw new ApiException(HttpStatus.CONFLICT, "NOT_CONFIRMED", "Only confirmed candidates can be checked in.");
 		}
@@ -104,6 +105,7 @@ public class DriveDayService {
 	public EnrollmentQueries.Enrollee assess(UUID recruiterId, UUID enrollmentId, Assessment a) {
 		EnrollmentService.Row e = enrollments.forRecruiter(recruiterId, enrollmentId);
 		DriveRow d = driveService.owned(recruiterId, e.driveId(), true);
+		requireDrive(d);
 		Map<String, Object> before = current(enrollmentId);
 		Map<String, Object> sets = new LinkedHashMap<>();
 		if (a.clearRating()) {
@@ -182,6 +184,7 @@ public class DriveDayService {
 	@Transactional
 	public Results publish(UUID recruiterId, UUID driveId) {
 		DriveRow d = driveService.owned(recruiterId, driveId, true);
+		requireDrive(d);
 		Instant now = clock.instant();
 		jdbc.sql("update drives set results_published_at = :now, updated_at = :now where id = :d")
 			.param("now", Timestamp.from(now)).param("d", driveId).update();
@@ -236,6 +239,13 @@ public class DriveDayService {
 	}
 
 	// ---------- helpers ----------
+
+	/** Check-in, grading and results belong to a drive's day; a job opening has none (D-84). */
+	private static void requireDrive(DriveRow d) {
+		if (d.isJob()) {
+			throw new ApiException(HttpStatus.CONFLICT, "NOT_A_DRIVE", "Job openings have no check-in or results.");
+		}
+	}
 
 	private Results resultsOf(UUID driveId) {
 		DriveView v = drives.view(driveId).orElseThrow();

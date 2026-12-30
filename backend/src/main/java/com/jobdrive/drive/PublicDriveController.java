@@ -45,14 +45,16 @@ class PublicDriveController {
 	 * drive's title, company or a role; {@code city} is a city code. Soonest first.
 	 */
 	@GetMapping("/api/v1/public/drives")
-	List<DriveView> open(@RequestParam(required = false) String q, @RequestParam(required = false) String city) {
+	List<DriveView> open(@RequestParam(required = false) String q, @RequestParam(required = false) String city,
+			@RequestParam(defaultValue = "DRIVE") SeekerDriveService.KindFilter kind) {
 		String query = q == null ? "" : q.strip().toLowerCase(Locale.ROOT);
 		return drives.views(drives.openIds())
 			.stream()
 			.filter(d -> query.isEmpty() || d.title().toLowerCase(Locale.ROOT).contains(query)
 					|| d.companyName().toLowerCase(Locale.ROOT).contains(query)
 					|| d.roles().stream().anyMatch(r -> r.name().toLowerCase(Locale.ROOT).contains(query)))
-			.filter(d -> city == null || city.isBlank() || d.venueCity().equals(city))
+			.filter(kind::accepts)
+			.filter(d -> SeekerDriveService.inCity(d, city))
 			.sorted(Comparator.comparing(DriveView::startsAt))
 			.toList();
 	}
@@ -74,7 +76,7 @@ class PublicDriveController {
 				.body(page("Drive not found · JobDrives", "This drive doesn't exist or was removed.", "/", base(req) + "/"));
 		}
 		String title = d.title() + " · " + d.companyName();
-		String desc = "Walk-in drive on " + d.date().format(DAY) + " at " + d.startTime().format(TIME) + ", "
+		String desc = d.isJob() ? jobLine(d) : "Walk-in drive on " + d.date().format(DAY) + " at " + d.startTime().format(TIME) + ", "
 				+ d.venueName() + ", " + d.venueCityName() + ". " + d.roles().size()
 				+ (d.roles().size() == 1 ? " role" : " roles") + ". Enroll free on JobDrives.";
 		String app = "/#/drive/" + d.id();
@@ -82,6 +84,22 @@ class PublicDriveController {
 			.contentType(MediaType.TEXT_HTML)
 			.cacheControl(CacheControl.noCache())
 			.body(page(title, desc, app, base(req) + "/d/" + d.id()));
+	}
+
+	private static String jobLine(DriveView d) {
+		String type = switch (d.employmentType()) {
+			case "PART_TIME" -> "Part-time job";
+			case "INTERNSHIP" -> "Internship";
+			case "CONTRACT" -> "Contract job";
+			default -> "Full-time job";
+		};
+		String place = switch (d.workMode()) {
+			case "REMOTE" -> "remote";
+			case "HYBRID" -> "hybrid, " + d.venueCityName();
+			default -> d.venueCityName();
+		};
+		return type + ", " + place + (d.salary().isEmpty() ? "" : ". " + d.salary()) + ". Apply by "
+				+ d.date().format(DAY) + " on JobDrives.";
 	}
 
 	private DriveView published(UUID id) {

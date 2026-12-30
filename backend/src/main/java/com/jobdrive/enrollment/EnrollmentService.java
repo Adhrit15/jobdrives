@@ -49,6 +49,10 @@ import com.jobdrive.slot.SlotService;
  * </pre>
  *
  * PENDING and CONFIRMED count toward the cap; WAITLISTED doesn't.
+ *
+ * <p>Applying to a job opening (D-84) is the same thing without a seat: it starts PENDING, the
+ * recruiter may move it forward (CONFIRMED) or turn it down (REJECTED, from either state), and there
+ * is no slot, waitlist or reconfirmation.
  */
 @Service
 public class EnrollmentService {
@@ -124,6 +128,9 @@ public class EnrollmentService {
 	public UUID enroll(UUID seekerId, UUID driveId, UUID roleId) {
 		Prepared p = prepare(seekerId, driveId, roleId);
 		DriveRow d = drives.lock(driveId).orElseThrow(DriveService::notFound);
+		if (d.isJob()) {
+			return apply(seekerId, d, roleId, p);
+		}
 		ensureNoActive(seekerId, driveId);
 		if (!d.isOpen() || d.slotsLeft() == 0) {
 			if (isFull(d)) {
@@ -156,11 +163,48 @@ public class EnrollmentService {
 		return id;
 	}
 
+	/** Applies to a job opening. The caller holds the lock. One application per person: a declined one is final. */
+	private UUID apply(UUID seekerId, DriveRow d, UUID roleId, Prepared p) {
+		boolean applied = jdbc.sql("""
+				select exists(select 1 from enrollments where drive_id = :d and seeker_id = :s and status <> 'WITHDRAWN')
+				""").param("d", d.id()).param("s", seekerId).query(Boolean.class).single();
+		if (applied) {
+			throw new ApiException(HttpStatus.CONFLICT, "ALREADY_ENROLLED", "You've already applied for this job.");
+		}
+		if (!d.isOpen() || d.slotsLeft() == 0 || !d.reportingAt().isAfter(clock.instant())) {
+			throw new ApiException(HttpStatus.CONFLICT, "DRIVE_CLOSED", "This job is no longer taking applications.");
+		}
+		UUID id = insert(d.id(), roleId, seekerId, "PENDING", p.score(), d);
+		drives.addToActiveCount(d.id(), 1);
+		audit.record(new Actor(seekerId, "SEEKER"), "APPLIED", "ENROLLMENT", id, null, Map.of("jobId", d.id()));
+		cvs.extendRetention(seekerId);
+		notifications.notify(seekerId, "APPLICATION_SENT", "Application sent",
+				"Your application for " + d.title() + " is with the recruiter. You can message them from the job.", d.id(),
+				id);
+		// Applications arrive over weeks, so whoever posted the job is told about each one.
+		jdbc.sql("""
+				select d.created_by, coalesce(p.full_name, 'A candidate') as name from drives d
+				join recruiter_profiles r on r.user_id = d.created_by and r.company_id = d.company_id and r.status = 'ACTIVE'
+				left join seeker_profiles p on p.user_id = :s where d.id = :d
+				""")
+			.param("s", seekerId)
+			.param("d", d.id())
+			.query((rs, n) -> Map.entry(rs.getObject(1, UUID.class), rs.getString(2)))
+			.list()
+			.forEach(r -> notifications.notify(r.getKey(), "NEW_APPLICATION", "New application",
+					r.getValue() + " applied for " + d.title() + ".", d.id(), id));
+		events.publishEvent(new EnrollmentChanged(d.id(), id));
+		return id;
+	}
+
 	/** Joins the waitlist of a full drive (Phase 2). */
 	@Transactional
 	public UUID joinWaitlist(UUID seekerId, UUID driveId, UUID roleId) {
 		Prepared p = prepare(seekerId, driveId, roleId);
 		DriveRow d = drives.lock(driveId).orElseThrow(DriveService::notFound);
+		if (d.isJob()) {
+			throw new ApiException(HttpStatus.CONFLICT, "NO_WAITLIST", "Jobs don't have a waitlist.");
+		}
 		ensureNoActive(seekerId, driveId);
 		if (!isFull(d)) {
 			throw new ApiException(HttpStatus.CONFLICT, d.isOpen() ? "SLOTS_AVAILABLE" : "DRIVE_CLOSED",
@@ -184,7 +228,7 @@ public class EnrollmentService {
 		if (!List.of("PENDING", "CONFIRMED", "WAITLISTED").contains(e.status())) {
 			throw new ApiException(HttpStatus.CONFLICT, "NOT_ACTIVE", "This enrollment is no longer active.");
 		}
-		if (!d.reportingAt().isAfter(clock.instant())) {
+		if (!d.isJob() && !d.reportingAt().isAfter(clock.instant())) {
 			throw new ApiException(HttpStatus.CONFLICT, "DRIVE_STARTED", "The drive has already started.");
 		}
 		release(d, e, "SEEKER", new Actor(seekerId, "SEEKER"));
@@ -219,14 +263,22 @@ public class EnrollmentService {
 			throw new ApiException(HttpStatus.CONFLICT, "NOT_PENDING", "Only a pending enrollment can be approved.");
 		}
 		setStatus(e, "CONFIRMED", recruiterId, null);
-		if (clock.instant().isAfter(d.reportingAt().minus(reconfirmBefore))) {
+		if (!d.isJob() && clock.instant().isAfter(d.reportingAt().minus(reconfirmBefore))) {
 			markReconfirmed(e.id());
 		}
 		audit.record(new Actor(recruiterId, "RECRUITER"), "ENROLLMENT_APPROVED", "ENROLLMENT", e.id(),
 				Map.of("status", "PENDING"), Map.of("status", "CONFIRMED"));
-		notifications.notify(e.seekerId(), "ENROLLMENT_APPROVED", "You're approved",
-				"Your place at " + d.title() + " is confirmed." + slotSentence(slots.slotOf(e.id()).orElse(null)), d.id(),
-				e.id());
+		if (d.isJob()) {
+			notifications.notify(e.seekerId(), "APPLICATION_FORWARD", "Your application is moving forward",
+					"The recruiter wants to take your application for " + d.title()
+							+ " further. They will contact you; watch your messages.",
+					d.id(), e.id());
+		}
+		else {
+			notifications.notify(e.seekerId(), "ENROLLMENT_APPROVED", "You're approved",
+					"Your place at " + d.title() + " is confirmed." + slotSentence(slots.slotOf(e.id()).orElse(null)),
+					d.id(), e.id());
+		}
 		events.publishEvent(new EnrollmentChanged(d.id(), e.id()));
 	}
 
@@ -235,16 +287,19 @@ public class EnrollmentService {
 		Row e = forRecruiter(recruiterId, enrollmentId);
 		DriveRow d = drives.lock(e.driveId()).orElseThrow();
 		e = row(enrollmentId).orElseThrow();
-		if (!"PENDING".equals(e.status())) {
+		if (!"PENDING".equals(e.status()) && !(d.isJob() && "CONFIRMED".equals(e.status()))) {
 			throw new ApiException(HttpStatus.CONFLICT, "NOT_PENDING", "Only a pending enrollment can be rejected.");
 		}
 		setStatus(e, "REJECTED", recruiterId, null);
 		slots.release(e.id());
 		drives.addToActiveCount(d.id(), -1);
 		audit.record(new Actor(recruiterId, "RECRUITER"), "ENROLLMENT_REJECTED", "ENROLLMENT", e.id(),
-				Map.of("status", "PENDING"), Map.of("status", "REJECTED"));
-		notifications.notify(e.seekerId(), "ENROLLMENT_REJECTED", "Enrollment not accepted",
-				"The recruiter didn't accept your enrollment for " + d.title() + ".", d.id(), e.id());
+				Map.of("status", e.status()), Map.of("status", "REJECTED"));
+		notifications.notify(e.seekerId(), d.isJob() ? "APPLICATION_DECLINED" : "ENROLLMENT_REJECTED",
+				d.isJob() ? "Application update" : "Enrollment not accepted",
+				d.isJob() ? "The recruiter isn't taking your application for " + d.title() + " further this time."
+						: "The recruiter didn't accept your enrollment for " + d.title() + ".",
+				d.id(), e.id());
 		events.publishEvent(new EnrollmentChanged(d.id(), e.id()));
 		refill(d.id());
 	}
@@ -310,7 +365,7 @@ public class EnrollmentService {
 	public void runReconfirmation() {
 		Instant now = clock.instant();
 		List<UUID> toAsk = jdbc.sql("""
-				select id from drives where status in ('OPEN', 'CLOSED') and coalesce(close_reason, '') <> 'CUTOFF'
+				select id from drives where kind = 'DRIVE' and status in ('OPEN', 'CLOSED') and coalesce(close_reason, '') <> 'CUTOFF'
 				  and reconfirm_requested_at is null and reporting_at > :now and reporting_at - cast(:before as interval) <= :now
 				""")
 			.param("now", Timestamp.from(now))
@@ -389,12 +444,12 @@ public class EnrollmentService {
 	private Prepared prepare(UUID seekerId, UUID driveId, UUID roleId) {
 		SeekerFacts f = facts.load(seekerId).orElseThrow(SeekerFactsService::profileRequired);
 		if (!f.hasCv()) {
-			throw new ApiException(HttpStatus.CONFLICT, "CV_REQUIRED", "Upload your CV to enroll.");
+			throw new ApiException(HttpStatus.CONFLICT, "CV_REQUIRED", "Upload your CV first.");
 		}
 		DriveView v = drives.view(driveId).filter(x -> !"DRAFT".equals(x.status())).orElseThrow(DriveService::notFound);
 		DriveView.RoleView role = v.role(roleId);
 		if (role == null) {
-			throw new ApiException(HttpStatus.BAD_REQUEST, "ROLE_NOT_FOUND", "Choose a role from this drive.");
+			throw new ApiException(HttpStatus.BAD_REQUEST, "ROLE_NOT_FOUND", v.isJob() ? "This job has changed. Reload the page." : "Choose a role from this drive.");
 		}
 		List<String> reasons = Eligibility.reasons(role, f);
 		if (!reasons.isEmpty()) {
