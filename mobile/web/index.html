@@ -18,9 +18,9 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="JobDrives by BhaskyITSolutions: find walk-in job drives, see your profile match, save your seat and get your result.">
-  <meta property="og:title" content="JobDrives: every walk-in drive, one place">
-  <meta property="og:description" content="Find walk-in job drives, see your profile match and save your seat. Built by BhaskyITSolutions.">
+  <meta name="description" content="JobDrives by BhaskyITSolutions: find jobs and walk-in drives, see your profile match, apply and get your result.">
+  <meta property="og:title" content="JobDrives: jobs and walk-in drives, one place">
+  <meta property="og:description" content="Find jobs and walk-in drives, see your profile match and apply. Built by BhaskyITSolutions.">
   <meta property="og:type" content="website">
   <meta name="author" content="BhaskyITSolutions">
 
@@ -46,10 +46,34 @@
   <link rel="icon" type="image/png" href="favicon.png"/>
 
   <title>JobDrives by BhaskyITSolutions</title>
-  <meta name="theme-color" content="#121417">
+  <meta name="theme-color" content="#080C12">
   <link rel="manifest" href="manifest.json">
+  <style>
+    /* Shown until the app draws its first frame, in the app's own colours. */
+    html, body { margin: 0; height: 100%; background: #080C12; }
+    body {
+      background:
+        radial-gradient(60vmax circle at 12% 5%, #0b5f6b99, transparent),
+        radial-gradient(60vmax circle at 95% 30%, #1e3f9e8a, transparent),
+        #080C12;
+    }
+    #loading { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 22px; }
+    #loading b { font: 900 34px/1 Roboto, system-ui, sans-serif; letter-spacing: -0.04em; color: #fff; }
+    #loading b span { color: #C8F031; }
+    #loading i { width: 120px; height: 3px; border-radius: 3px; background: #ffffff1f; overflow: hidden; }
+    #loading i::after {
+      content: ""; display: block; width: 40%; height: 100%; border-radius: 3px;
+      background: linear-gradient(90deg, #C8F031, #6FF0B0); animation: slide 1.2s cubic-bezier(.65,0,.35,1) infinite alternate;
+    }
+    @keyframes slide { to { transform: translateX(150%); } }
+    @media (prefers-reduced-motion: reduce) { #loading i::after { animation: none; } }
+  </style>
 </head>
 <body>
+  <div id="loading" role="status" aria-label="Loading JobDrives"><b>job<span>drives</span></b><i></i></div>
+  <script>
+    addEventListener('flutter-first-frame', () => document.getElementById('loading')?.remove());
+  </script>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader

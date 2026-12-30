@@ -3,9 +3,9 @@
     "short_name": "JobDrives",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#121417",
-    "theme_color": "#121417",
-    "description": "Find walk-in job drives, see your profile match and save your seat.",
+    "background_color": "#080C12",
+    "theme_color": "#080C12",
+    "description": "Find jobs and walk-in drives, see your profile match and apply.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
