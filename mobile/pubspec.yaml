@@ -70,6 +70,25 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  # The real weights: without them the browser fakes bold text by smearing the regular one.
+  # Roboto and Roboto Condensed, Apache licence (assets/fonts/LICENSE.txt).
+  fonts:
+    - family: Roboto
+      fonts:
+        - asset: assets/fonts/Roboto-regular.ttf
+        - asset: assets/fonts/Roboto-medium.ttf
+          weight: 500
+        - asset: assets/fonts/Roboto-bold.ttf
+          weight: 700
+        - asset: assets/fonts/Roboto-black.ttf
+          weight: 900
+    - family: RobotoCondensed
+      fonts:
+        - asset: assets/fonts/RobotoCondensed-bold.ttf
+          weight: 700
+  assets:
+    - assets/fonts/LICENSE.txt
+
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg
