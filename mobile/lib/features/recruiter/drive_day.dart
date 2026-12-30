@@ -74,7 +74,7 @@ class _AssessDialogState extends State<AssessDialog> {
                       tooltip: '$i out of 5',
                       isSelected: (_rating ?? 0) >= i,
                       icon: Icon((_rating ?? 0) >= i ? Icons.star_rounded : Icons.star_outline_rounded),
-                      color: Colors.amber.shade700,
+                      color: Brand.amber,
                       onPressed: () => setState(() => _rating = _rating == i ? null : i),
                     ),
                 ],
@@ -357,7 +357,7 @@ class _ResultsScreenState extends ConsumerState<ResultsScreen> {
                     Text(formatDate(widget.drive.date)),
                     const SizedBox(height: 12),
                     Card(
-                      color: r.publishedAt == null ? null : Brand.limeSoft,
+                      color: r.publishedAt == null ? null : Brand.lime.withValues(alpha: 0.18),
                       child: ListTile(
                         leading: Icon(r.publishedAt == null ? Icons.lock_outline : Icons.campaign_outlined),
                         title: Text(

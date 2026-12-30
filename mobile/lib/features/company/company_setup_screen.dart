@@ -99,7 +99,7 @@ class _WaitingState extends ConsumerState<_Waiting> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Icon(Icons.hourglass_top_rounded, size: 36, color: Brand.limeDeep),
+            const Icon(Icons.hourglass_top_rounded, size: 36, color: Brand.lime),
             const SizedBox(height: 12),
             Text(
               newCompany ? '${m.companyName} is being reviewed' : 'Waiting for ${m.companyName}',

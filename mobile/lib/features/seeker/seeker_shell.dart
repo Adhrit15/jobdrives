@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/auth/auth_controller.dart';
 import '../../core/widgets/async_view.dart';
 import '../../core/widgets/brand.dart';
+import '../../core/widgets/motion.dart';
 import '../cv/cv_card.dart';
 import '../drives/drive_api.dart';
 import '../drives/drive_models.dart';
@@ -104,46 +105,53 @@ class _SeekerShellState extends ConsumerState<SeekerShell> {
         ],
       ),
       body: SafeArea(
-        child: switch (_tab) {
-          0 => const BrowseView(),
-          1 => const MyEnrollmentsView(),
-          2 => const NotificationsView(),
-          _ => const ProfileTab(),
-        },
+        child: FadeAboveDock(
+          child: PageWidth(
+            max: _tab == 0 ? 1080 : 760,
+            child: switch (_tab) {
+              0 => const BrowseView(),
+              1 => const MyEnrollmentsView(),
+              2 => const NotificationsView(),
+              _ => const ProfileTab(),
+            },
+          ),
+        ),
       ),
       // The bar has a fixed height; very large text would overflow it, so its labels stop growing at 1.4x.
       bottomNavigationBar: MediaQuery.withClampedTextScaling(
         maxScaleFactor: 1.4,
-        child: NavigationBar(
-          selectedIndex: _tab,
-          onDestinationSelected: (i) => setState(() => _tab = i),
-          destinations: [
-            const NavigationDestination(
-              icon: Icon(Icons.work_outline),
-              selectedIcon: Icon(Icons.work),
-              label: 'Openings',
-            ),
-            const NavigationDestination(
-              icon: Icon(Icons.event_available_outlined),
-              selectedIcon: Icon(Icons.event_available),
-              label: 'Applied',
-            ),
-            NavigationDestination(
-              icon: Badge(
-                isLabelVisible: unread > 0,
-                label: Text('$unread'),
-                child: const Icon(Icons.notifications_none),
+        child: GlassDock(
+          child: NavigationBar(
+            selectedIndex: _tab,
+            onDestinationSelected: (i) => setState(() => _tab = i),
+            destinations: [
+              const NavigationDestination(
+                icon: Icon(Icons.work_outline),
+                selectedIcon: Icon(Icons.work),
+                label: 'Openings',
               ),
-              selectedIcon: const Icon(Icons.notifications),
-              label: 'Alerts',
-              tooltip: unread > 0 ? '$unread unread alerts' : 'Alerts',
-            ),
-            const NavigationDestination(
-              icon: Icon(Icons.person_outline),
-              selectedIcon: Icon(Icons.person),
-              label: 'Profile',
-            ),
-          ],
+              const NavigationDestination(
+                icon: Icon(Icons.event_available_outlined),
+                selectedIcon: Icon(Icons.event_available),
+                label: 'Applied',
+              ),
+              NavigationDestination(
+                icon: Badge(
+                  isLabelVisible: unread > 0,
+                  label: Text('$unread'),
+                  child: const Icon(Icons.notifications_none),
+                ),
+                selectedIcon: const Icon(Icons.notifications),
+                label: 'Alerts',
+                tooltip: unread > 0 ? '$unread unread alerts' : 'Alerts',
+              ),
+              const NavigationDestination(
+                icon: Icon(Icons.person_outline),
+                selectedIcon: Icon(Icons.person),
+                label: 'Profile',
+              ),
+            ],
+          ),
         ),
       ),
     );

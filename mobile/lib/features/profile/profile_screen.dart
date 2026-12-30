@@ -144,7 +144,11 @@ class _DeleteAccountDialogState extends State<DeleteAccountDialog> {
       actions: [
         TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
         FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: scheme.error, foregroundColor: scheme.onError),
+          style: FilledButton.styleFrom(
+            backgroundColor: scheme.error,
+            foregroundColor: scheme.onError,
+            backgroundBuilder: (_, _, child) => child ?? const SizedBox.shrink(),
+          ),
           onPressed: _ready ? () => Navigator.pop(context, true) : null,
           child: const Text('Delete'),
         ),

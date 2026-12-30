@@ -5,15 +5,19 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/async_view.dart';
 import '../../core/widgets/brand.dart';
+import '../../core/widgets/motion.dart';
 import '../drives/drive_api.dart';
 import '../drives/drive_models.dart';
 import '../drives/drive_widgets.dart';
-import '../share/share_site.dart';
+import '../home/landing_screen.dart';
 
-/// The front page for visitors: every open drive, readable without an account. Opening one shows
+/// Every open job and drive, readable without an account. Opening one shows
 /// its details and an Enroll button; only enrolling asks the candidate to sign in.
 class ExploreScreen extends ConsumerStatefulWidget {
-  const ExploreScreen({super.key});
+  const ExploreScreen({super.key, this.show});
+
+  /// 'jobs' or 'drives' when the visitor picked one on the front page.
+  final String? show;
 
   @override
   ConsumerState<ExploreScreen> createState() => _ExploreScreenState();
@@ -22,7 +26,7 @@ class ExploreScreen extends ConsumerStatefulWidget {
 class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   final _search = TextEditingController();
   String _query = '';
-  PostingFilter _show = PostingFilter.all;
+  late PostingFilter _show = PostingFilter.values.asNameMap()[widget.show] ?? PostingFilter.all;
 
   @override
   void dispose() {
@@ -34,6 +38,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final top = MediaQuery.paddingOf(context).top;
+    final side = MediaQuery.sizeOf(context).width >= 900 ? 40.0 : 20.0;
     final drives = ref.watch(publicDrivesProvider(_query));
     final count = drives.value?.where(_show.accepts).length;
     return Scaffold(
@@ -44,121 +49,95 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
           padding: const EdgeInsets.only(bottom: 24),
           children: [
             HeroBand(
-              padding: EdgeInsets.fromLTRB(20, top + 12, 20, 24),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 720),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          const Expanded(child: BrandMark()),
-                          IconButton(
-                            tooltip: 'Share JobDrives',
-                            color: Brand.lime,
-                            icon: const Icon(Icons.qr_code_2_rounded),
-                            onPressed: () => showShareSite(context),
-                          ),
-                          TextButton(
-                            style: TextButton.styleFrom(foregroundColor: Brand.lime),
-                            onPressed: () => context.go('/sign-in'),
-                            child: const Text('Sign in'),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 20),
-                      const Eyebrow('Jobs and walk-in drives', onDark: true),
-                      const SizedBox(height: 8),
-                      Semantics(
+              padding: EdgeInsets.fromLTRB(side, top + 16, side, 20),
+              child: _Centered(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SiteHeader(),
+                    const SizedBox(height: 28),
+                    Reveal(
+                      child: Semantics(
                         header: true,
-                        child: Text(
+                        child: GradientText(
                           count == null || count == 0
                               ? 'Find your next job.'
                               : count == 1
                               ? '1 opening.'
                               : '$count openings.',
-                          style: text.headlineMedium?.copyWith(color: Colors.white),
+                          style: text.displaySmall,
                         ),
                       ),
-                      const SizedBox(height: 6),
-                      Text(
+                    ),
+                    const SizedBox(height: 8),
+                    Reveal(
+                      index: 1,
+                      child: Text(
                         'Look around freely. Create a free account when you want to apply for a job or book a seat '
                         'at a walk-in drive.',
-                        style: text.bodyLarge?.copyWith(color: Brand.onDarkMuted, height: 1.4),
+                        style: text.bodyLarge?.copyWith(color: Brand.onDarkMuted, height: 1.45),
                       ),
-                      const SizedBox(height: 16),
-                      TextField(
+                    ),
+                    const SizedBox(height: 20),
+                    Reveal(
+                      index: 2,
+                      child: SearchField(
                         controller: _search,
-                        textInputAction: TextInputAction.search,
-                        decoration: InputDecoration(
-                          hintText: 'Search jobs, companies or drives',
-                          labelText: 'Search jobs, companies or drives',
-                          floatingLabelBehavior: FloatingLabelBehavior.never,
-                          fillColor: Colors.white,
-                          prefixIcon: const Icon(Icons.search, color: Brand.ink),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(14),
-                            borderSide: BorderSide.none,
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(14),
-                            borderSide: const BorderSide(color: Brand.lime, width: 2),
-                          ),
-                          suffixIcon: _query.isEmpty
-                              ? null
-                              : IconButton(
-                                  tooltip: 'Clear search',
-                                  icon: const Icon(Icons.close, color: Brand.ink),
-                                  onPressed: () {
-                                    _search.clear();
-                                    setState(() => _query = '');
-                                  },
-                                ),
-                        ),
-                        style: const TextStyle(color: Brand.ink),
-                        onSubmitted: (v) => setState(() => _query = v.trim()),
+                        label: 'Search jobs, companies or drives',
+                        active: _query.isNotEmpty,
+                        onSearch: (v) => setState(() => _query = v.trim()),
                       ),
-                      const SizedBox(height: 10),
-                      const BuiltByCredit(onDark: true),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),
-            const SizedBox(height: 12),
-            Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 720),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: AsyncView<List<Drive>>(
-                    value: drives,
-                    loadingLabel: 'Loading drives',
-                    onRetry: () => ref.invalidate(publicDrivesProvider(_query)),
-                    data: (list) => Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        PostingFilterChips(value: _show, onChanged: (f) => setState(() => _show = f)),
-                        const SizedBox(height: 8),
-                        if (!list.any(_show.accepts))
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 32),
-                            child: Text(
-                              _query.isEmpty
-                                  ? 'Nothing open here right now. Check back soon.'
-                                  : 'Nothing open matches "$_query".',
-                              textAlign: TextAlign.center,
-                              style: text.bodyLarge,
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: side),
+              child: _Centered(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    PostingFilterChips(value: _show, onChanged: (f) => setState(() => _show = f)),
+                    const SizedBox(height: 16),
+                    AsyncView<List<Drive>>(
+                      value: drives,
+                      cards: true,
+                      loadingLabel: 'Loading openings',
+                      onRetry: () => ref.invalidate(publicDrivesProvider(_query)),
+                      data: (all) {
+                        final list = all.where(_show.accepts).toList();
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (list.isEmpty)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 40),
+                                child: Text(
+                                  _query.isEmpty
+                                      ? 'Nothing open here right now. Check back soon.'
+                                      : 'Nothing open matches "$_query".',
+                                  textAlign: TextAlign.center,
+                                  style: text.bodyLarge,
+                                ),
+                              ),
+                            CardColumns(
+                              children: [
+                                for (final (i, d) in list.indexed)
+                                  Reveal(
+                                    key: ValueKey(d.id),
+                                    index: i,
+                                    child: PublicDriveCard(drive: d, onTap: () => context.push('/drive/${d.id}')),
+                                  ),
+                              ],
                             ),
-                          ),
-                        for (final d in list.where(_show.accepts))
-                          PublicDriveCard(drive: d, onTap: () => context.push('/drive/${d.id}')),
-                        const SizedBox(height: 8),
-                        const _ForCompanies(),
-                      ],
+                            const SizedBox(height: 8),
+                            const _ForCompanies(),
+                          ],
+                        );
+                      },
                     ),
-                  ),
+                  ],
                 ),
               ),
             ),
@@ -167,6 +146,17 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
       ),
     );
   }
+}
+
+class _Centered extends StatelessWidget {
+  const _Centered({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1080), child: child),
+  );
 }
 
 /// One open drive, as anyone sees it.
@@ -181,66 +171,64 @@ class PublicDriveCard extends StatelessWidget {
     final d = drive;
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  PostingTile(drive: d),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Eyebrow(d.companyName),
-                        const SizedBox(height: 2),
-                        Text(d.title, style: text.titleMedium),
-                      ],
-                    ),
-                  ),
-                  if (d.isFull) const StatusPill(label: 'Full · waitlist', tone: PillTone.muted),
-                ],
-              ),
-              const SizedBox(height: 12),
-              PostingFacts(drive: d),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (final r in d.roles)
-                    Chip(
-                      label: Text(
-                        d.isJob ? '${r.openings} opening${r.openings == 1 ? '' : 's'}' : '${r.name} · ${r.openings}',
-                      ),
-                      visualDensity: VisualDensity.compact,
-                      backgroundColor: scheme.surfaceContainerLow,
-                    ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Align(
-                alignment: Alignment.centerRight,
-                child: FilledButton(
-                  onPressed: onTap,
-                  child: Text(
-                    d.isJob
-                        ? 'View and apply'
-                        : d.isFull
-                        ? 'View and join waitlist'
-                        : 'View and enroll',
+    return HoverCard(
+      accent: d.isJob ? Brand.lime : Brand.aqua,
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                PostingTile(drive: d),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Eyebrow(d.companyName, color: d.isJob ? Brand.lime : Brand.aqua),
+                      const SizedBox(height: 2),
+                      Text(d.title, style: text.titleMedium),
+                    ],
                   ),
                 ),
+                if (d.isFull) const StatusPill(label: 'Full · waitlist', tone: PillTone.muted),
+              ],
+            ),
+            const SizedBox(height: 12),
+            PostingFacts(drive: d),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final r in d.roles)
+                  Chip(
+                    label: Text(
+                      d.isJob ? '${r.openings} opening${r.openings == 1 ? '' : 's'}' : '${r.name} · ${r.openings}',
+                    ),
+                    visualDensity: VisualDensity.compact,
+                    backgroundColor: scheme.surfaceContainerLow,
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton(
+                onPressed: onTap,
+                child: Text(
+                  d.isJob
+                      ? 'View and apply'
+                      : d.isFull
+                      ? 'View and join waitlist'
+                      : 'View and enroll',
+                ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -266,7 +254,10 @@ class _ForCompanies extends StatelessWidget {
               'check-in and results. Free to start.',
             ),
             const SizedBox(height: 10),
-            OutlinedButton(onPressed: () => context.go('/sign-up'), child: const Text('Hire for my company')),
+            OutlinedButton(
+              onPressed: () => context.go('/sign-up?as=recruiter'),
+              child: const Text('Hire for my company'),
+            ),
           ],
         ),
       ),

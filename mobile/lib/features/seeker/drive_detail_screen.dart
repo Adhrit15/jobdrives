@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/widgets/async_view.dart';
+import '../../core/widgets/motion.dart';
 import '../drives/drive_api.dart';
 import '../drives/drive_info.dart';
 import '../drives/drive_models.dart';
@@ -21,13 +22,16 @@ class DriveDetailScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: Text(value.value?.drive.companyName ?? 'Opening')),
       body: SafeArea(
-        child: AsyncView<SeekerDrive>(
-          value: value,
-          loadingLabel: 'Loading',
-          onRetry: () => ref.invalidate(seekerDriveProvider(driveId)),
-          data: (item) => RefreshIndicator(
-            onRefresh: () => ref.refresh(seekerDriveProvider(driveId).future),
-            child: _Body(item: item),
+        child: PageWidth(
+          max: 760,
+          child: AsyncView<SeekerDrive>(
+            value: value,
+            loadingLabel: 'Loading',
+            onRetry: () => ref.invalidate(seekerDriveProvider(driveId)),
+            data: (item) => RefreshIndicator(
+              onRefresh: () => ref.refresh(seekerDriveProvider(driveId).future),
+              child: _Body(item: item),
+            ),
           ),
         ),
       ),

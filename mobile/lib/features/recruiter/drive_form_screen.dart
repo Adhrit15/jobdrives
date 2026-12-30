@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/widgets/form_page.dart';
+import '../../core/widgets/motion.dart';
 import '../cv/cv_api.dart';
 import '../cv/cv_card.dart';
 import '../drives/drive_api.dart';
@@ -223,308 +224,311 @@ class _DriveFormScreenState extends ConsumerState<DriveFormScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(e == null ? 'New drive' : 'Edit drive')),
       body: SafeArea(
-        child: Form(
-          key: _form,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-            children: [
-              if (_error != null) ErrorBanner(_error!),
-              FormSection('Basics'),
-              TextFormField(
-                controller: _title,
-                decoration: const InputDecoration(labelText: 'Drive title', hintText: 'Walk-in drive for freshers'),
-                maxLength: 120,
-                forceErrorText: _err('title'),
-                validator: (v) => v == null || v.trim().isEmpty ? 'Enter a title' : null,
-              ),
-              TextFormField(
-                controller: _description,
-                decoration: const InputDecoration(labelText: 'Description', alignLabelWithHint: true),
-                minLines: 3,
-                maxLines: 8,
-                maxLength: 4000,
-                forceErrorText: _err('description'),
-                validator: (v) => v == null || v.trim().isEmpty ? 'Describe the drive' : null,
-              ),
-              FormSection('When and where'),
-              PickerTile(
-                icon: Icons.event,
-                label: 'Date',
-                value: _date == null ? 'Choose the date' : formatDate(_date!),
-                error: _err('date'),
-                onTap: () async {
-                  final d = await showDatePicker(
-                    context: context,
-                    initialDate: _date ?? today.add(const Duration(days: 7)),
-                    firstDate: today,
-                    lastDate: today.add(const Duration(days: 365)),
-                  );
-                  if (d != null) setState(() => _date = d);
-                },
-              ),
-              Row(
-                children: [
-                  Expanded(
-                    child: PickerTile(
-                      icon: Icons.login,
-                      label: 'Reporting time',
-                      value: _reporting == null ? '—' : formatTime('${_hhmm(_reporting!)}:00'),
-                      error: _err('reportingTime'),
-                      onTap: () async {
-                        final t = await showTimePicker(
-                          context: context,
-                          initialTime: _reporting ?? const TimeOfDay(hour: 9, minute: 0),
-                        );
-                        if (t != null) setState(() => _reporting = t);
-                      },
+        child: PageWidth(
+          max: 640,
+          child: Form(
+            key: _form,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+              children: [
+                if (_error != null) ErrorBanner(_error!),
+                FormSection('Basics'),
+                TextFormField(
+                  controller: _title,
+                  decoration: const InputDecoration(labelText: 'Drive title', hintText: 'Walk-in drive for freshers'),
+                  maxLength: 120,
+                  forceErrorText: _err('title'),
+                  validator: (v) => v == null || v.trim().isEmpty ? 'Enter a title' : null,
+                ),
+                TextFormField(
+                  controller: _description,
+                  decoration: const InputDecoration(labelText: 'Description', alignLabelWithHint: true),
+                  minLines: 3,
+                  maxLines: 8,
+                  maxLength: 4000,
+                  forceErrorText: _err('description'),
+                  validator: (v) => v == null || v.trim().isEmpty ? 'Describe the drive' : null,
+                ),
+                FormSection('When and where'),
+                PickerTile(
+                  icon: Icons.event,
+                  label: 'Date',
+                  value: _date == null ? 'Choose the date' : formatDate(_date!),
+                  error: _err('date'),
+                  onTap: () async {
+                    final d = await showDatePicker(
+                      context: context,
+                      initialDate: _date ?? today.add(const Duration(days: 7)),
+                      firstDate: today,
+                      lastDate: today.add(const Duration(days: 365)),
+                    );
+                    if (d != null) setState(() => _date = d);
+                  },
+                ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: PickerTile(
+                        icon: Icons.login,
+                        label: 'Reporting time',
+                        value: _reporting == null ? '—' : formatTime('${_hhmm(_reporting!)}:00'),
+                        error: _err('reportingTime'),
+                        onTap: () async {
+                          final t = await showTimePicker(
+                            context: context,
+                            initialTime: _reporting ?? const TimeOfDay(hour: 9, minute: 0),
+                          );
+                          if (t != null) setState(() => _reporting = t);
+                        },
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: PickerTile(
-                      icon: Icons.schedule,
-                      label: 'Starts at',
-                      value: _start == null ? '—' : formatTime('${_hhmm(_start!)}:00'),
-                      onTap: () async {
-                        final t = await showTimePicker(
-                          context: context,
-                          initialTime: _start ?? const TimeOfDay(hour: 9, minute: 0),
-                        );
-                        if (t != null) setState(() => _start = t);
-                      },
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: PickerTile(
+                        icon: Icons.schedule,
+                        label: 'Starts at',
+                        value: _start == null ? '—' : formatTime('${_hhmm(_start!)}:00'),
+                        onTap: () async {
+                          final t = await showTimePicker(
+                            context: context,
+                            initialTime: _start ?? const TimeOfDay(hour: 9, minute: 0),
+                          );
+                          if (t != null) setState(() => _start = t);
+                        },
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: PickerTile(
-                      icon: Icons.flag_outlined,
-                      label: 'Ends at',
-                      value: _end == null ? '—' : formatTime('${_hhmm(_end!)}:00'),
-                      error: _err('endTime'),
-                      onTap: () async {
-                        final t = await showTimePicker(
-                          context: context,
-                          initialTime: _end ?? const TimeOfDay(hour: 17, minute: 0),
-                        );
-                        if (t != null) setState(() => _end = t);
-                      },
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: PickerTile(
+                        icon: Icons.flag_outlined,
+                        label: 'Ends at',
+                        value: _end == null ? '—' : formatTime('${_hhmm(_end!)}:00'),
+                        error: _err('endTime'),
+                        onTap: () async {
+                          final t = await showTimePicker(
+                            context: context,
+                            initialTime: _end ?? const TimeOfDay(hour: 17, minute: 0),
+                          );
+                          if (t != null) setState(() => _end = t);
+                        },
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              TextFormField(
-                controller: _venueName,
-                decoration: const InputDecoration(labelText: 'Venue name', hintText: 'Wipro Electronic City Campus'),
-                forceErrorText: _err('venueName'),
-                validator: (v) => v == null || v.trim().isEmpty ? 'Enter the venue name' : null,
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _venueAddress,
-                decoration: const InputDecoration(labelText: 'Venue address'),
-                minLines: 1,
-                maxLines: 3,
-                forceErrorText: _err('venueAddress'),
-                validator: (v) => v == null || v.trim().isEmpty ? 'Enter the venue address' : null,
-              ),
-              const SizedBox(height: 12),
-              if (options != null)
-                CodePickerField(
-                  label: 'City',
-                  options: options.cities.where((c) => !c.isOther).toList(),
-                  value: _city,
-                  errorText: _err('venueCity'),
-                  searchHint: 'Search city or state',
-                  showGroup: true,
-                  onChanged: (c) => setState(() => _city = c),
+                  ],
                 ),
-              FormSection('Capacity'),
-              TextFormField(
-                controller: _cap,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: const InputDecoration(
-                  labelText: 'Enrollment cap',
-                  helperText: 'The most people who can enroll. For example 100 for 10 openings.',
-                  helperMaxLines: 2,
-                ),
-                forceErrorText: _err('enrollmentCap'),
-                onChanged: (_) => setState(() {}),
-                validator: (v) => (int.tryParse(v ?? '') ?? 0) < 1 ? 'Enter the enrollment cap' : null,
-              ),
-              FormSection('Interview slots'),
-              TextFormField(
-                controller: _slotSize,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: const InputDecoration(
-                  labelText: 'People per slot',
-                  helperText:
-                      'The day from start to end is split into slots this size. Whoever enrolls first gets '
-                      'the earliest free slot.',
-                  helperMaxLines: 3,
-                ),
-                forceErrorText: _err('slotSize'),
-                onChanged: (_) => setState(() {}),
-                validator: (v) {
-                  final n = int.tryParse(v ?? '') ?? 0;
-                  return n < 1 || n > 100 ? 'Enter a number from 1 to 100' : null;
-                },
-              ),
-              const SizedBox(height: 8),
-              _SlotPreview(
-                start: _start,
-                end: _end,
-                cap: int.tryParse(_cap.text.trim()),
-                size: int.tryParse(_slotSize.text.trim()),
-              ),
-              if (e != null && !e!.isDraft)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    'Changing the hours, the cap or people per slot plans every slot again. Candidates whose '
-                    'time moves get a notification.',
-                    style: text.bodySmall,
-                  ),
-                ),
-              const SizedBox(height: 12),
-              Text('Approval', style: text.labelLarge),
-              const SizedBox(height: 4),
-              SegmentedButton<bool>(
-                segments: const [
-                  ButtonSegment(value: false, label: Text('Automatic'), icon: Icon(Icons.bolt)),
-                  ButtonSegment(value: true, label: Text('I approve each'), icon: Icon(Icons.how_to_reg)),
-                ],
-                selected: {_manual},
-                onSelectionChanged: (s) => setState(() => _manual = s.first),
-              ),
-              FormSection('Roles'),
-              if (_rolesLocked)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Text('Roles and eligibility are locked once a drive is published.', style: text.bodyMedium),
-                ),
-              for (var i = 0; i < _roles.length; i++)
-                _RoleEditor(
-                  key: ObjectKey(_roles[i]),
-                  index: i,
-                  draft: _roles[i],
-                  locked: _rolesLocked,
-                  errors: _serverErrors,
-                  options: options,
-                  onRemove: _roles.length > 1 && !_rolesLocked
-                      ? () => setState(() => _roles.removeAt(i).dispose())
-                      : null,
-                  onChanged: () => setState(() {}),
-                ),
-              if (!_rolesLocked && _roles.length < 10)
-                OutlinedButton.icon(
-                  onPressed: () => setState(() => _roles.add(_RoleDraft())),
-                  icon: const Icon(Icons.add),
-                  label: const Text('Add another role'),
-                ),
-              FormSection('For candidates'),
-              Text('What people ask most before a walk-in. All optional.', style: text.bodyMedium),
-              const SizedBox(height: 8),
-              TextFormField(
-                controller: _bring,
-                decoration: const InputDecoration(labelText: 'What to bring', alignLabelWithHint: true),
-                minLines: 1,
-                maxLines: 4,
-                maxLength: 1000,
-                forceErrorText: _err('whatToBring'),
-              ),
-              TextFormField(
-                controller: _process,
-                decoration: const InputDecoration(
-                  labelText: 'How selection works',
-                  hintText: 'e.g. Aptitude test, then technical interview, then HR. Results the same evening.',
-                  alignLabelWithHint: true,
-                ),
-                minLines: 2,
-                maxLines: 6,
-                maxLength: 1000,
-                forceErrorText: _err('selectionProcess'),
-              ),
-              TextFormField(
-                controller: _contact,
-                decoration: const InputDecoration(
-                  labelText: 'Help on the day',
-                  hintText: 'e.g. Ask for the HR desk at gate 2',
-                ),
-                maxLength: 300,
-                forceErrorText: _err('contactNote'),
-              ),
-              TextFormField(
-                controller: _mapUrl,
-                decoration: const InputDecoration(labelText: 'Map link', hintText: 'https://maps.app.goo.gl/...'),
-                keyboardType: TextInputType.url,
-                forceErrorText: _err('mapUrl'),
-                validator: (v) {
-                  final t = (v ?? '').trim();
-                  if (t.isEmpty) return null;
-                  final u = Uri.tryParse(t);
-                  return u != null && (u.scheme == 'https' || u.scheme == 'http') && u.host.isNotEmpty
-                      ? null
-                      : 'Paste a full link starting with https://';
-                },
-              ),
-              FormSection('Questions and answers'),
-              Text('Shown to candidates before they enroll.', style: text.bodyMedium),
-              const SizedBox(height: 8),
-              for (var i = 0; i < _faqs.length; i++)
-                Card(
-                  key: ObjectKey(_faqs[i]),
-                  margin: const EdgeInsets.only(bottom: 12),
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
-                      children: [
-                        TextFormField(
-                          controller: _faqs[i].question,
-                          decoration: InputDecoration(
-                            labelText: 'Question ${i + 1}',
-                            suffixIcon: IconButton(
-                              tooltip: 'Remove question ${i + 1}',
-                              icon: const Icon(Icons.delete_outline),
-                              onPressed: () => setState(() => _faqs.removeAt(i).dispose()),
-                            ),
-                          ),
-                          validator: (v) => _faqs[i].answer.text.trim().isNotEmpty && (v ?? '').trim().isEmpty
-                              ? 'Enter the question'
-                              : null,
-                        ),
-                        const SizedBox(height: 8),
-                        TextFormField(
-                          controller: _faqs[i].answer,
-                          decoration: const InputDecoration(labelText: 'Answer'),
-                          minLines: 1,
-                          maxLines: 4,
-                          validator: (v) => _faqs[i].question.text.trim().isNotEmpty && (v ?? '').trim().isEmpty
-                              ? 'Enter the answer'
-                              : null,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              OutlinedButton.icon(
-                onPressed: () => setState(() => _faqs.add(_FaqDraft())),
-                icon: const Icon(Icons.add_comment_outlined),
-                label: const Text('Add a question'),
-              ),
-              const SizedBox(height: 24),
-              if (e == null || e!.isDraft) ...[
-                BusyButton(label: 'Save and publish', busy: _busy, onPressed: () => _save(publish: true)),
                 const SizedBox(height: 8),
-                OutlinedButton(
-                  onPressed: _busy ? null : () => _save(publish: false),
-                  child: const Text('Save as draft'),
+                TextFormField(
+                  controller: _venueName,
+                  decoration: const InputDecoration(labelText: 'Venue name', hintText: 'Wipro Electronic City Campus'),
+                  forceErrorText: _err('venueName'),
+                  validator: (v) => v == null || v.trim().isEmpty ? 'Enter the venue name' : null,
                 ),
-              ] else
-                BusyButton(label: 'Save changes', busy: _busy, onPressed: () => _save(publish: false)),
-            ],
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _venueAddress,
+                  decoration: const InputDecoration(labelText: 'Venue address'),
+                  minLines: 1,
+                  maxLines: 3,
+                  forceErrorText: _err('venueAddress'),
+                  validator: (v) => v == null || v.trim().isEmpty ? 'Enter the venue address' : null,
+                ),
+                const SizedBox(height: 12),
+                if (options != null)
+                  CodePickerField(
+                    label: 'City',
+                    options: options.cities.where((c) => !c.isOther).toList(),
+                    value: _city,
+                    errorText: _err('venueCity'),
+                    searchHint: 'Search city or state',
+                    showGroup: true,
+                    onChanged: (c) => setState(() => _city = c),
+                  ),
+                FormSection('Capacity'),
+                TextFormField(
+                  controller: _cap,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: const InputDecoration(
+                    labelText: 'Enrollment cap',
+                    helperText: 'The most people who can enroll. For example 100 for 10 openings.',
+                    helperMaxLines: 2,
+                  ),
+                  forceErrorText: _err('enrollmentCap'),
+                  onChanged: (_) => setState(() {}),
+                  validator: (v) => (int.tryParse(v ?? '') ?? 0) < 1 ? 'Enter the enrollment cap' : null,
+                ),
+                FormSection('Interview slots'),
+                TextFormField(
+                  controller: _slotSize,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: const InputDecoration(
+                    labelText: 'People per slot',
+                    helperText:
+                        'The day from start to end is split into slots this size. Whoever enrolls first gets '
+                        'the earliest free slot.',
+                    helperMaxLines: 3,
+                  ),
+                  forceErrorText: _err('slotSize'),
+                  onChanged: (_) => setState(() {}),
+                  validator: (v) {
+                    final n = int.tryParse(v ?? '') ?? 0;
+                    return n < 1 || n > 100 ? 'Enter a number from 1 to 100' : null;
+                  },
+                ),
+                const SizedBox(height: 8),
+                _SlotPreview(
+                  start: _start,
+                  end: _end,
+                  cap: int.tryParse(_cap.text.trim()),
+                  size: int.tryParse(_slotSize.text.trim()),
+                ),
+                if (e != null && !e!.isDraft)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      'Changing the hours, the cap or people per slot plans every slot again. Candidates whose '
+                      'time moves get a notification.',
+                      style: text.bodySmall,
+                    ),
+                  ),
+                const SizedBox(height: 12),
+                Text('Approval', style: text.labelLarge),
+                const SizedBox(height: 4),
+                SegmentedButton<bool>(
+                  segments: const [
+                    ButtonSegment(value: false, label: Text('Automatic'), icon: Icon(Icons.bolt)),
+                    ButtonSegment(value: true, label: Text('I approve each'), icon: Icon(Icons.how_to_reg)),
+                  ],
+                  selected: {_manual},
+                  onSelectionChanged: (s) => setState(() => _manual = s.first),
+                ),
+                FormSection('Roles'),
+                if (_rolesLocked)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text('Roles and eligibility are locked once a drive is published.', style: text.bodyMedium),
+                  ),
+                for (var i = 0; i < _roles.length; i++)
+                  _RoleEditor(
+                    key: ObjectKey(_roles[i]),
+                    index: i,
+                    draft: _roles[i],
+                    locked: _rolesLocked,
+                    errors: _serverErrors,
+                    options: options,
+                    onRemove: _roles.length > 1 && !_rolesLocked
+                        ? () => setState(() => _roles.removeAt(i).dispose())
+                        : null,
+                    onChanged: () => setState(() {}),
+                  ),
+                if (!_rolesLocked && _roles.length < 10)
+                  OutlinedButton.icon(
+                    onPressed: () => setState(() => _roles.add(_RoleDraft())),
+                    icon: const Icon(Icons.add),
+                    label: const Text('Add another role'),
+                  ),
+                FormSection('For candidates'),
+                Text('What people ask most before a walk-in. All optional.', style: text.bodyMedium),
+                const SizedBox(height: 8),
+                TextFormField(
+                  controller: _bring,
+                  decoration: const InputDecoration(labelText: 'What to bring', alignLabelWithHint: true),
+                  minLines: 1,
+                  maxLines: 4,
+                  maxLength: 1000,
+                  forceErrorText: _err('whatToBring'),
+                ),
+                TextFormField(
+                  controller: _process,
+                  decoration: const InputDecoration(
+                    labelText: 'How selection works',
+                    hintText: 'e.g. Aptitude test, then technical interview, then HR. Results the same evening.',
+                    alignLabelWithHint: true,
+                  ),
+                  minLines: 2,
+                  maxLines: 6,
+                  maxLength: 1000,
+                  forceErrorText: _err('selectionProcess'),
+                ),
+                TextFormField(
+                  controller: _contact,
+                  decoration: const InputDecoration(
+                    labelText: 'Help on the day',
+                    hintText: 'e.g. Ask for the HR desk at gate 2',
+                  ),
+                  maxLength: 300,
+                  forceErrorText: _err('contactNote'),
+                ),
+                TextFormField(
+                  controller: _mapUrl,
+                  decoration: const InputDecoration(labelText: 'Map link', hintText: 'https://maps.app.goo.gl/...'),
+                  keyboardType: TextInputType.url,
+                  forceErrorText: _err('mapUrl'),
+                  validator: (v) {
+                    final t = (v ?? '').trim();
+                    if (t.isEmpty) return null;
+                    final u = Uri.tryParse(t);
+                    return u != null && (u.scheme == 'https' || u.scheme == 'http') && u.host.isNotEmpty
+                        ? null
+                        : 'Paste a full link starting with https://';
+                  },
+                ),
+                FormSection('Questions and answers'),
+                Text('Shown to candidates before they enroll.', style: text.bodyMedium),
+                const SizedBox(height: 8),
+                for (var i = 0; i < _faqs.length; i++)
+                  Card(
+                    key: ObjectKey(_faqs[i]),
+                    margin: const EdgeInsets.only(bottom: 12),
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        children: [
+                          TextFormField(
+                            controller: _faqs[i].question,
+                            decoration: InputDecoration(
+                              labelText: 'Question ${i + 1}',
+                              suffixIcon: IconButton(
+                                tooltip: 'Remove question ${i + 1}',
+                                icon: const Icon(Icons.delete_outline),
+                                onPressed: () => setState(() => _faqs.removeAt(i).dispose()),
+                              ),
+                            ),
+                            validator: (v) => _faqs[i].answer.text.trim().isNotEmpty && (v ?? '').trim().isEmpty
+                                ? 'Enter the question'
+                                : null,
+                          ),
+                          const SizedBox(height: 8),
+                          TextFormField(
+                            controller: _faqs[i].answer,
+                            decoration: const InputDecoration(labelText: 'Answer'),
+                            minLines: 1,
+                            maxLines: 4,
+                            validator: (v) => _faqs[i].question.text.trim().isNotEmpty && (v ?? '').trim().isEmpty
+                                ? 'Enter the answer'
+                                : null,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                OutlinedButton.icon(
+                  onPressed: () => setState(() => _faqs.add(_FaqDraft())),
+                  icon: const Icon(Icons.add_comment_outlined),
+                  label: const Text('Add a question'),
+                ),
+                const SizedBox(height: 24),
+                if (e == null || e!.isDraft) ...[
+                  BusyButton(label: 'Save and publish', busy: _busy, onPressed: () => _save(publish: true)),
+                  const SizedBox(height: 8),
+                  OutlinedButton(
+                    onPressed: _busy ? null : () => _save(publish: false),
+                    child: const Text('Save as draft'),
+                  ),
+                ] else
+                  BusyButton(label: 'Save changes', busy: _busy, onPressed: () => _save(publish: false)),
+              ],
+            ),
           ),
         ),
       ),

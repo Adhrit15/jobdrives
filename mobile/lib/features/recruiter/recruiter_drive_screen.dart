@@ -7,8 +7,10 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/theme/app_theme.dart';
 import '../../core/api/api_client.dart';
 import '../../core/widgets/async_view.dart';
+import '../../core/widgets/motion.dart';
 import '../drives/drive_api.dart';
 import '../drives/drive_models.dart';
 import '../drives/drive_widgets.dart';
@@ -298,11 +300,13 @@ class _RecruiterDriveScreenState extends ConsumerState<RecruiterDriveScreen> {
             )
           : null,
       body: SafeArea(
-        child: AsyncView<Roster>(
-          value: _roster,
-          loadingLabel: 'Loading candidates',
-          onRetry: _load,
-          data: (roster) => RefreshIndicator(onRefresh: _load, child: _body(roster)),
+        child: PageWidth(
+          child: AsyncView<Roster>(
+            value: _roster,
+            loadingLabel: 'Loading candidates',
+            onRetry: _load,
+            data: (roster) => RefreshIndicator(onRefresh: _load, child: _body(roster)),
+          ),
         ),
       ),
     );
@@ -609,7 +613,7 @@ class _LiveDot extends StatelessWidget {
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(Icons.circle, size: 10, color: connected ? const Color(0xFF1B7F4A) : Colors.grey),
+        Icon(Icons.circle, size: 10, color: connected ? Brand.mint : Colors.grey),
         const SizedBox(width: 4),
         Text(connected ? 'Live' : 'Offline', style: Theme.of(context).textTheme.labelMedium),
       ],
@@ -695,7 +699,7 @@ class _EnrolleeCard extends StatelessWidget {
                           Flexible(child: Text(s?.name ?? 'Deleted account', style: text.titleMedium)),
                           if (e.shortlisted) ...[
                             const SizedBox(width: 4),
-                            Icon(Icons.star, size: 18, color: Colors.amber.shade700),
+                            Icon(Icons.star, size: 18, color: Brand.amber),
                           ],
                           if (isNew) ...[const SizedBox(width: 6), const StatusPill(label: 'New', tone: PillTone.info)],
                         ],
@@ -747,7 +751,7 @@ class _EnrolleeCard extends StatelessWidget {
                     child: ExcludeSemantics(
                       child: Text(
                         '${'★' * e.day.rating!}${'☆' * (5 - e.day.rating!)}',
-                        style: TextStyle(color: Colors.amber.shade800),
+                        style: TextStyle(color: Brand.amber),
                       ),
                     ),
                   ),

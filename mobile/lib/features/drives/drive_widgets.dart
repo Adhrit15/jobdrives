@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/motion.dart';
 import 'drive_models.dart';
 
 enum PillTone { good, warn, bad, info, muted }
@@ -17,14 +18,14 @@ class StatusPill extends StatelessWidget {
     final s = Theme.of(context).colorScheme;
     final (bg, fg) = switch (tone) {
       PillTone.good => (Brand.lime, Brand.ink),
-      PillTone.warn => (const Color(0xFFFFE7B8), const Color(0xFF6B4200)),
-      PillTone.bad => (s.errorContainer, s.onErrorContainer),
-      PillTone.info => (s.primaryContainer, s.onPrimaryContainer),
-      PillTone.muted => (s.surfaceContainerHighest, s.onSurfaceVariant),
+      PillTone.warn => (Brand.amber.withValues(alpha: 0.18), Brand.amber),
+      PillTone.bad => (s.error.withValues(alpha: 0.18), s.error),
+      PillTone.info => (Brand.aqua.withValues(alpha: 0.16), Brand.aqua),
+      PillTone.muted => (Colors.white.withValues(alpha: 0.10), s.onSurface),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(99)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -72,6 +73,22 @@ class EnrollmentStatusPill extends StatelessWidget {
   }
 }
 
+/// A ring or bar that fills up when it first appears.
+class _Filling extends StatelessWidget {
+  const _Filling({required this.value, required this.builder});
+
+  final double value;
+  final Widget Function(double value) builder;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: 0, end: value),
+    duration: Duration(milliseconds: reducedMotion(context) ? 0 : 1100),
+    curve: Curves.easeOutCubic,
+    builder: (_, v, _) => builder(v),
+  );
+}
+
 /// "82% match" in a ring. The word "profile match" is used wherever there is room (D-57).
 class ScoreBadge extends StatelessWidget {
   const ScoreBadge({super.key, required this.score, this.size = 56, this.overridden = false});
@@ -105,12 +122,15 @@ class ScoreBadge extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.all(3),
               child: SizedBox.expand(
-                child: CircularProgressIndicator(
+                child: _Filling(
                   value: score / 100,
-                  strokeWidth: 4,
-                  strokeCap: StrokeCap.round,
-                  color: color,
-                  backgroundColor: Brand.inkLine,
+                  builder: (v) => CircularProgressIndicator(
+                    value: v,
+                    strokeWidth: 4,
+                    strokeCap: StrokeCap.round,
+                    color: color,
+                    backgroundColor: Brand.inkLine,
+                  ),
                 ),
               ),
             ),
@@ -152,7 +172,11 @@ class DateTile extends StatelessWidget {
       child: Container(
         width: 54 * grow,
         padding: const EdgeInsets.symmetric(vertical: 8),
-        decoration: BoxDecoration(color: Brand.ink, borderRadius: BorderRadius.circular(14)),
+        decoration: BoxDecoration(
+          color: Brand.aqua.withValues(alpha: 0.14),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Brand.aqua.withValues(alpha: 0.35)),
+        ),
         child: FittedBox(
           fit: BoxFit.scaleDown,
           child: Column(
@@ -160,7 +184,7 @@ class DateTile extends StatelessWidget {
               Text(
                 '${date.day}',
                 textScaler: TextScaler.noScaling,
-                style: TextStyle(color: Brand.lime, fontSize: 24 * grow, fontWeight: FontWeight.w900, height: 1),
+                style: TextStyle(color: Brand.aqua, fontSize: 24 * grow, fontWeight: FontWeight.w900, height: 1),
               ),
               const SizedBox(height: 2),
               Text(
@@ -194,7 +218,14 @@ class PostingTile extends StatelessWidget {
       child: Container(
         width: 54,
         height: 54,
-        decoration: BoxDecoration(color: Brand.lime, borderRadius: BorderRadius.circular(14)),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Brand.lime, Brand.mint],
+          ),
+          borderRadius: BorderRadius.circular(16),
+        ),
         child: const Icon(Icons.work_outline, color: Brand.ink, size: 28),
       ),
     );
@@ -229,6 +260,75 @@ class PostingFacts extends StatelessWidget {
       ],
     );
   }
+}
+
+/// The search box at the top of the lists.
+class SearchField extends StatelessWidget {
+  const SearchField({
+    super.key,
+    required this.controller,
+    required this.label,
+    required this.active,
+    required this.onSearch,
+  });
+
+  final TextEditingController controller;
+  final String label;
+
+  /// A search is applied, so it can be cleared.
+  final bool active;
+  final ValueChanged<String> onSearch;
+
+  @override
+  Widget build(BuildContext context) => TextField(
+    controller: controller,
+    textInputAction: TextInputAction.search,
+    decoration: InputDecoration(
+      hintText: label,
+      labelText: label,
+      floatingLabelBehavior: FloatingLabelBehavior.never,
+      prefixIcon: const Icon(Icons.search),
+      suffixIcon: !active
+          ? null
+          : IconButton(
+              tooltip: 'Clear search',
+              icon: const Icon(Icons.close),
+              onPressed: () {
+                controller.clear();
+                onSearch('');
+              },
+            ),
+    ),
+    onSubmitted: onSearch,
+  );
+}
+
+/// Cards in one column on a phone and two on a wide screen.
+class CardColumns extends StatelessWidget {
+  const CardColumns({super.key, required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (_, box) {
+      final n = box.maxWidth >= 780 && children.length > 1 ? 2 : 1;
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var c = 0; c < n; c++) ...[
+            if (c > 0) const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [for (var i = c; i < children.length; i += n) children[i]],
+              ),
+            ),
+          ],
+        ],
+      );
+    },
+  );
 }
 
 /// All, walk-in drives or jobs.
@@ -268,7 +368,11 @@ class InterviewSlotCard extends StatelessWidget {
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-        decoration: BoxDecoration(color: Brand.ink, borderRadius: BorderRadius.circular(14)),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(colors: [Brand.lime.withValues(alpha: 0.16), Brand.aqua.withValues(alpha: 0.10)]),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Brand.lime.withValues(alpha: 0.35)),
+        ),
         child: Row(
           children: [
             const Icon(Icons.schedule, color: Brand.lime),
@@ -348,12 +452,15 @@ class SlotsBar extends StatelessWidget {
         const SizedBox(height: 4),
         ClipRRect(
           borderRadius: BorderRadius.circular(4),
-          child: LinearProgressIndicator(
+          child: _Filling(
             value: filled.clamp(0, 1),
-            minHeight: 6,
-            color: drive.slotsLeft <= drive.enrollmentCap * 0.1 ? s.error : s.primary,
-            backgroundColor: s.surfaceContainerHighest,
-            semanticsLabel: label,
+            builder: (v) => LinearProgressIndicator(
+              value: v,
+              minHeight: 6,
+              color: drive.slotsLeft <= drive.enrollmentCap * 0.1 ? s.error : Brand.aqua,
+              backgroundColor: Colors.white.withValues(alpha: 0.10),
+              semanticsLabel: label,
+            ),
           ),
         ),
       ],

@@ -53,6 +53,9 @@ void main() {
       size: const Size(360, 2400),
       publicDrives: [sampleDrive(), sampleJob()],
     );
+    await tapVisible(tester, find.text('Find a job'));
+    expect(find.text('Wipro walk-in drive'), findsNothing, reason: 'Find a job opens the jobs');
+    await tapVisible(tester, find.widgetWithText(ChoiceChip, 'All'));
     expect(find.text('2 openings.'), findsOneWidget);
     expect(find.text('Full-time · Hybrid, Bengaluru'), findsOneWidget);
     expect(find.text('6 to 9 LPA'), findsOneWidget);

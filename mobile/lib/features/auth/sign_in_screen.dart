@@ -10,15 +10,19 @@ import '../../core/auth/session.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/brand.dart';
 import '../../core/widgets/form_page.dart';
-import '../share/share_site.dart';
+import '../../core/widgets/motion.dart';
+import '../home/landing_screen.dart';
 import 'google_button.dart';
 
 /// Sign in or create an account (D-71): Google, or email and password. One screen for job
 /// seekers and recruiters; a new account says which it is.
 class SignInScreen extends ConsumerStatefulWidget {
-  const SignInScreen({super.key, this.startWithSignUp = false});
+  const SignInScreen({super.key, this.startWithSignUp = false, this.hiring = false});
 
   final bool startWithSignUp;
+
+  /// The visitor chose to hire on the front page, so that account type is picked already.
+  final bool hiring;
 
   @override
   ConsumerState<SignInScreen> createState() => _SignInScreenState();
@@ -51,7 +55,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   late bool _signUp = widget.startWithSignUp;
-  AccountType _type = AccountType.seeker;
+  late AccountType _type = widget.hiring ? AccountType.recruiter : AccountType.seeker;
   bool _busy = false;
   bool _showPassword = false;
   String? _error;
@@ -127,207 +131,198 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     final compact = MediaQuery.sizeOf(context).height < 760;
     final config = ref.watch(siteConfigProvider).value ?? const SiteConfig();
     final google = config.googleClientId != null && GoogleSignInButton.supported;
-    return Scaffold(
-      body: SingleChildScrollView(
-        child: Column(
-          children: [
-            HeroBand(
-              padding: EdgeInsets.fromLTRB(24, top + 20, 24, compact ? 24 : 36),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 480),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+    final wide = MediaQuery.sizeOf(context).width >= 900;
+    final intro = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Semantics(
+          header: true,
+          child: GradientText(
+            'Jobs and walk-in drives, one place',
+            style: wide
+                ? text.displayLarge?.copyWith(fontSize: 60)
+                : (compact ? text.headlineMedium : text.displaySmall),
+          ),
+        ),
+        const SizedBox(height: 14),
+        Text(
+          'Candidates see how well they match, apply for jobs, book seats at drives and get their result. '
+          'Recruiters run the whole day: enrolment, slots, check-in, grading and results.',
+          style: text.bodyLarge?.copyWith(color: Brand.onDarkMuted, height: 1.45),
+        ),
+        const SizedBox(height: 18),
+        OutlinedButton.icon(
+          onPressed: () => context.go('/drives'),
+          icon: const Icon(Icons.travel_explore),
+          label: const Text('Browse openings, no account needed'),
+        ),
+      ],
+    );
+    final form = Container(
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(28),
+        gradient: Brand.glass(1.1),
+        border: Border.all(color: Brand.glassLine),
+      ),
+      child: Form(
+        key: _formKey,
+        child: AutofillGroup(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(value: false, label: Text('Sign in')),
+                  ButtonSegment(value: true, label: Text('Create account')),
+                ],
+                selected: {_signUp},
+                onSelectionChanged: (s) => setState(() {
+                  _signUp = s.first;
+                  _error = null;
+                }),
+              ),
+              const SizedBox(height: 20),
+              if (google) ...[
+                GoogleSignInButton(
+                  clientId: config.googleClientId!,
+                  onIdToken: _google,
+                  onError: (e) => setState(() => _error = "Google sign-in didn't work. Try again."),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    const Expanded(child: Divider()),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Text('or with email', style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+                    ),
+                    const Expanded(child: Divider()),
+                  ],
+                ),
+                const SizedBox(height: 16),
+              ],
+              if (_signUp) ...[
+                Text("I'm here to", style: text.titleSmall),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    for (final t in AccountType.values) ...[
+                      Expanded(
+                        child: _TypeTile(type: t, selected: _type == t, onTap: () => setState(() => _type = t)),
+                      ),
+                      if (t != AccountType.values.last) const SizedBox(width: 10),
+                    ],
+                  ],
+                ),
+                if (_type == AccountType.recruiter) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    "Next you'll register your company or ask to join one. Its admin approves you.",
+                    style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _name,
+                  decoration: const InputDecoration(labelText: 'Your name'),
+                  textCapitalization: TextCapitalization.words,
+                  autofillHints: const [AutofillHints.name],
+                  inputFormatters: [LengthLimitingTextInputFormatter(80)],
+                  validator: (v) => (v ?? '').trim().isEmpty ? 'Enter your name' : null,
+                ),
+                const SizedBox(height: 12),
+              ],
+              TextFormField(
+                controller: _email,
+                decoration: const InputDecoration(labelText: 'Email'),
+                keyboardType: TextInputType.emailAddress,
+                autofillHints: const [AutofillHints.email],
+                inputFormatters: [LengthLimitingTextInputFormatter(254)],
+                validator: SignInScreenValidators.email,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _password,
+                obscureText: !_showPassword,
+                decoration: InputDecoration(
+                  labelText: 'Password',
+                  helperText: _signUp ? 'At least 10 characters' : null,
+                  suffixIcon: IconButton(
+                    tooltip: _showPassword ? 'Hide password' : 'Show password',
+                    icon: Icon(_showPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+                    onPressed: () => setState(() => _showPassword = !_showPassword),
+                  ),
+                ),
+                autofillHints: [_signUp ? AutofillHints.newPassword : AutofillHints.password],
+                textInputAction: TextInputAction.done,
+                onFieldSubmitted: (_) => _submit(),
+                validator: (v) {
+                  final s = v ?? '';
+                  if (s.isEmpty) return _signUp ? 'Choose a password' : 'Enter your password';
+                  if (_signUp && s.length < 10) return 'Use at least 10 characters';
+                  return null;
+                },
+              ),
+              if (!_signUp)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: () => context.push('/forgot-password', extra: _email.text.trim()),
+                    child: const Text('Forgot password?'),
+                  ),
+                ),
+              if (_error != null) ...[const SizedBox(height: 12), ErrorBanner(_error!)],
+              const SizedBox(height: 16),
+              BusyButton(label: _signUp ? 'Create account' : 'Sign in', busy: _busy, onPressed: _submit),
+              if (_signUp) ...[
+                const SizedBox(height: 12),
+                Text.rich(
+                  TextSpan(
+                    style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                     children: [
-                      Row(
-                        children: [
-                          const Expanded(child: BrandMark()),
-                          IconButton(
-                            tooltip: 'Share JobDrives',
-                            color: Brand.lime,
-                            icon: const Icon(Icons.qr_code_2_rounded),
-                            onPressed: () => showShareSite(context),
-                          ),
-                        ],
-                      ),
-                      SizedBox(height: compact ? 20 : 36),
-                      const Eyebrow('Jobs and walk-in drives', onDark: true),
-                      const SizedBox(height: 10),
-                      Semantics(
-                        header: true,
-                        child: Text(
-                          'Jobs and walk-in drives, one place',
-                          style: (compact ? text.headlineMedium : text.headlineLarge)?.copyWith(color: Colors.white),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        'Candidates see how well they match, apply for jobs, book seats at drives and get their result. '
-                        'Recruiters run the whole day: enrolment, slots, check-in, grading and results.',
-                        style: text.bodyLarge?.copyWith(color: Brand.onDarkMuted, height: 1.4),
-                      ),
-                      const SizedBox(height: 14),
-                      OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: Brand.lime,
-                          side: const BorderSide(color: Brand.lime),
-                        ),
-                        onPressed: () => context.go('/drives'),
-                        icon: const Icon(Icons.travel_explore),
-                        label: const Text('Browse openings, no account needed'),
-                      ),
-                      const SizedBox(height: 10),
-                      const BuiltByCredit(onDark: true),
+                      const TextSpan(text: 'By creating an account you agree to the '),
+                      WidgetSpan(child: _Link('Terms', '/terms')),
+                      const TextSpan(text: ' and the '),
+                      WidgetSpan(child: _Link('Privacy notice', '/privacy')),
+                      const TextSpan(text: '.'),
                     ],
                   ),
                 ),
-              ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+    return Scaffold(
+      bottomNavigationBar: const CreditFooter(),
+      body: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(wide ? 40 : 20, top + 16, wide ? 40 : 20, 32),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: wide ? 1080 : 480),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SiteHeader(signIn: false),
+                SizedBox(height: wide ? 56 : (compact ? 16 : 28)),
+                if (wide)
+                  Row(
+                    children: [
+                      Expanded(child: Reveal(child: intro)),
+                      const SizedBox(width: 64),
+                      SizedBox(width: 440, child: Reveal(index: 1, child: form)),
+                    ],
+                  )
+                else ...[
+                  Reveal(child: intro),
+                  const SizedBox(height: 24),
+                  Reveal(index: 1, child: form),
+                ],
+              ],
             ),
-            Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 480),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
-                  child: Form(
-                    key: _formKey,
-                    child: AutofillGroup(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          SegmentedButton<bool>(
-                            segments: const [
-                              ButtonSegment(value: false, label: Text('Sign in')),
-                              ButtonSegment(value: true, label: Text('Create account')),
-                            ],
-                            selected: {_signUp},
-                            onSelectionChanged: (s) => setState(() {
-                              _signUp = s.first;
-                              _error = null;
-                            }),
-                          ),
-                          const SizedBox(height: 20),
-                          if (google) ...[
-                            GoogleSignInButton(
-                              clientId: config.googleClientId!,
-                              onIdToken: _google,
-                              onError: (e) => setState(() => _error = "Google sign-in didn't work. Try again."),
-                            ),
-                            const SizedBox(height: 16),
-                            Row(
-                              children: [
-                                const Expanded(child: Divider()),
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                                  child: Text(
-                                    'or with email',
-                                    style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-                                  ),
-                                ),
-                                const Expanded(child: Divider()),
-                              ],
-                            ),
-                            const SizedBox(height: 16),
-                          ],
-                          if (_signUp) ...[
-                            Text("I'm here to", style: text.titleSmall),
-                            const SizedBox(height: 8),
-                            Row(
-                              children: [
-                                for (final t in AccountType.values) ...[
-                                  Expanded(
-                                    child: _TypeTile(
-                                      type: t,
-                                      selected: _type == t,
-                                      onTap: () => setState(() => _type = t),
-                                    ),
-                                  ),
-                                  if (t != AccountType.values.last) const SizedBox(width: 10),
-                                ],
-                              ],
-                            ),
-                            if (_type == AccountType.recruiter) ...[
-                              const SizedBox(height: 8),
-                              Text(
-                                "Next you'll register your company or ask to join one. Its admin approves you.",
-                                style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-                              ),
-                            ],
-                            const SizedBox(height: 16),
-                            TextFormField(
-                              controller: _name,
-                              decoration: const InputDecoration(labelText: 'Your name'),
-                              textCapitalization: TextCapitalization.words,
-                              autofillHints: const [AutofillHints.name],
-                              inputFormatters: [LengthLimitingTextInputFormatter(80)],
-                              validator: (v) => (v ?? '').trim().isEmpty ? 'Enter your name' : null,
-                            ),
-                            const SizedBox(height: 12),
-                          ],
-                          TextFormField(
-                            controller: _email,
-                            decoration: const InputDecoration(labelText: 'Email'),
-                            keyboardType: TextInputType.emailAddress,
-                            autofillHints: const [AutofillHints.email],
-                            inputFormatters: [LengthLimitingTextInputFormatter(254)],
-                            validator: SignInScreenValidators.email,
-                          ),
-                          const SizedBox(height: 12),
-                          TextFormField(
-                            controller: _password,
-                            obscureText: !_showPassword,
-                            decoration: InputDecoration(
-                              labelText: 'Password',
-                              helperText: _signUp ? 'At least 10 characters' : null,
-                              suffixIcon: IconButton(
-                                tooltip: _showPassword ? 'Hide password' : 'Show password',
-                                icon: Icon(_showPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined),
-                                onPressed: () => setState(() => _showPassword = !_showPassword),
-                              ),
-                            ),
-                            autofillHints: [_signUp ? AutofillHints.newPassword : AutofillHints.password],
-                            textInputAction: TextInputAction.done,
-                            onFieldSubmitted: (_) => _submit(),
-                            validator: (v) {
-                              final s = v ?? '';
-                              if (s.isEmpty) return _signUp ? 'Choose a password' : 'Enter your password';
-                              if (_signUp && s.length < 10) return 'Use at least 10 characters';
-                              return null;
-                            },
-                          ),
-                          if (!_signUp)
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: TextButton(
-                                onPressed: () => context.push('/forgot-password', extra: _email.text.trim()),
-                                child: const Text('Forgot password?'),
-                              ),
-                            ),
-                          if (_error != null) ...[const SizedBox(height: 12), ErrorBanner(_error!)],
-                          const SizedBox(height: 16),
-                          BusyButton(label: _signUp ? 'Create account' : 'Sign in', busy: _busy, onPressed: _submit),
-                          if (_signUp) ...[
-                            const SizedBox(height: 12),
-                            Text.rich(
-                              TextSpan(
-                                style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-                                children: [
-                                  const TextSpan(text: 'By creating an account you agree to the '),
-                                  WidgetSpan(child: _Link('Terms', '/terms')),
-                                  const TextSpan(text: ' and the '),
-                                  WidgetSpan(child: _Link('Privacy notice', '/privacy')),
-                                  const TextSpan(text: '.'),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -372,7 +367,7 @@ class _TypeTile extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
-            color: selected ? Brand.ink : scheme.surfaceContainerHighest,
+            color: selected ? Brand.lime.withValues(alpha: 0.14) : const Color(0x0FFFFFFF),
             border: Border.all(color: selected ? Brand.lime : scheme.outlineVariant, width: selected ? 2 : 1),
           ),
           child: Column(

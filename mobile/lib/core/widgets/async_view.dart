@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../api/api_client.dart';
+import 'motion.dart';
 
 /// Standard loading, error-with-retry and data states for every screen.
 class AsyncView<T> extends StatelessWidget {
@@ -11,6 +12,7 @@ class AsyncView<T> extends StatelessWidget {
     required this.data,
     required this.onRetry,
     this.loadingLabel = 'Loading',
+    this.cards = false,
   });
 
   final AsyncValue<T> value;
@@ -18,13 +20,18 @@ class AsyncView<T> extends StatelessWidget {
   final VoidCallback onRetry;
   final String loadingLabel;
 
+  /// The data is a list of cards, so show card shapes while it loads.
+  final bool cards;
+
   @override
   Widget build(BuildContext context) {
     return value.when(
       data: data,
-      loading: () => Center(
-        child: Semantics(label: loadingLabel, liveRegion: true, child: const CircularProgressIndicator()),
-      ),
+      loading: () => cards
+          ? Semantics(label: loadingLabel, liveRegion: true, child: const SkeletonCards())
+          : Center(
+              child: Semantics(label: loadingLabel, liveRegion: true, child: const CircularProgressIndicator()),
+            ),
       error: (error, _) => ErrorRetry(message: friendlyError(error), onRetry: onRetry),
     );
   }

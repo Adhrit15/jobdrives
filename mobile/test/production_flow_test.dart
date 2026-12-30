@@ -73,6 +73,8 @@ void main() {
         size: const Size(1024, 900),
       );
 
+      await tester.tap(find.bySemanticsLabel(RegExp('^Walk-in drives. Book')));
+      await tester.pumpAndSettle();
       expect(find.text('1 opening.'), findsOneWidget);
       await tester.tap(find.text('View and enroll'));
       await tester.pumpAndSettle();

@@ -4,8 +4,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/auth/auth_controller.dart';
 import '../../core/auth/session.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/widgets/async_view.dart';
 import '../../core/widgets/brand.dart';
+import '../../core/widgets/motion.dart';
 import '../drives/drive_api.dart';
 import '../drives/drive_models.dart';
 import '../drives/drive_widgets.dart';
@@ -112,7 +114,7 @@ class _RecruiterHomeScreenState extends ConsumerState<RecruiterHomeScreen> {
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 840),
+            constraints: const BoxConstraints(maxWidth: 1080),
             child: RefreshIndicator(
               onRefresh: () => ref.refresh(recruiterDrivesProvider.future),
               child: ListView(
@@ -121,11 +123,12 @@ class _RecruiterHomeScreenState extends ConsumerState<RecruiterHomeScreen> {
                   if (user?.companyName != null) Eyebrow(user!.companyName!),
                   if (user?.displayName != null) ...[
                     const SizedBox(height: 4),
-                    Text(user!.displayName!, style: text.headlineSmall),
+                    GradientText(user!.displayName!, style: text.displaySmall),
                   ],
                   const SizedBox(height: 16),
                   AsyncView<List<Drive>>(
                     value: drives,
+                    cards: true,
                     loadingLabel: 'Loading your jobs and drives',
                     onRetry: () => ref.invalidate(recruiterDrivesProvider),
                     data: (list) => list.isEmpty
@@ -142,58 +145,65 @@ class _RecruiterHomeScreenState extends ConsumerState<RecruiterHomeScreen> {
                             children: [
                               PostingFilterChips(value: _show, onChanged: (f) => setState(() => _show = f)),
                               const SizedBox(height: 8),
-                              for (final d in list.where(_show.accepts))
-                                Card(
-                                  clipBehavior: Clip.antiAlias,
-                                  child: InkWell(
-                                    onTap: () async {
-                                      await context.push('/recruiter/drives/${d.id}');
-                                      ref.invalidate(recruiterDrivesProvider);
-                                    },
-                                    child: Padding(
-                                      padding: const EdgeInsets.all(16),
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Row(
+                              CardColumns(
+                                children: [
+                                  for (final (i, d) in list.where(_show.accepts).indexed)
+                                    Reveal(
+                                      key: ValueKey(d.id),
+                                      index: i,
+                                      child: HoverCard(
+                                        accent: d.isJob ? Brand.lime : Brand.aqua,
+                                        onTap: () async {
+                                          await context.push('/recruiter/drives/${d.id}');
+                                          ref.invalidate(recruiterDrivesProvider);
+                                        },
+                                        child: Padding(
+                                          padding: const EdgeInsets.all(16),
+                                          child: Column(
                                             crossAxisAlignment: CrossAxisAlignment.start,
                                             children: [
-                                              PostingTile(drive: d),
-                                              const SizedBox(width: 14),
-                                              Expanded(child: Text(d.title, style: text.titleMedium)),
-                                              const SizedBox(width: 8),
-                                              StatusPill(
-                                                label: d.status == 'CLOSED' && d.closeReason == 'CAP_REACHED'
-                                                    ? 'Full'
-                                                    : statusLabel(d.status),
-                                                tone: d.isOpen
-                                                    ? PillTone.good
-                                                    : d.isDraft
-                                                    ? PillTone.muted
-                                                    : PillTone.warn,
+                                              Row(
+                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                                children: [
+                                                  PostingTile(drive: d),
+                                                  const SizedBox(width: 14),
+                                                  Expanded(child: Text(d.title, style: text.titleMedium)),
+                                                  const SizedBox(width: 8),
+                                                  StatusPill(
+                                                    label: d.status == 'CLOSED' && d.closeReason == 'CAP_REACHED'
+                                                        ? 'Full'
+                                                        : statusLabel(d.status),
+                                                    tone: d.isOpen
+                                                        ? PillTone.good
+                                                        : d.isDraft
+                                                        ? PillTone.muted
+                                                        : PillTone.warn,
+                                                  ),
+                                                ],
                                               ),
+                                              const SizedBox(height: 12),
+                                              PostingFacts(drive: d, showSeats: false),
+                                              if (d.isJob)
+                                                IconLine(
+                                                  icon: Icons.people_outline,
+                                                  text:
+                                                      '${d.activeCount} active applicant${d.activeCount == 1 ? '' : 's'}',
+                                                )
+                                              else ...[
+                                                IconLine(
+                                                  icon: Icons.work_outline,
+                                                  text: d.roles.map((r) => '${r.name} (${r.openings})').join(' · '),
+                                                ),
+                                                const SizedBox(height: 8),
+                                                SlotsBar(drive: d),
+                                              ],
                                             ],
                                           ),
-                                          const SizedBox(height: 12),
-                                          PostingFacts(drive: d, showSeats: false),
-                                          if (d.isJob)
-                                            IconLine(
-                                              icon: Icons.people_outline,
-                                              text: '${d.activeCount} active applicant${d.activeCount == 1 ? '' : 's'}',
-                                            )
-                                          else ...[
-                                            IconLine(
-                                              icon: Icons.work_outline,
-                                              text: d.roles.map((r) => '${r.name} (${r.openings})').join(' · '),
-                                            ),
-                                            const SizedBox(height: 8),
-                                            SlotsBar(drive: d),
-                                          ],
-                                        ],
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                ),
+                                ],
+                              ),
                             ],
                           ),
                   ),

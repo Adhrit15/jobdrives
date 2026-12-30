@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jobdrive/features/seeker/explore_screen.dart';
+import 'package:jobdrive/features/home/landing_screen.dart';
 import 'package:jobdrive/core/auth/session.dart';
 import 'package:jobdrive/core/auth/token_store.dart';
 import 'package:material_ui/material_ui.dart';
@@ -180,11 +180,11 @@ void main() {
       expect(store.token, 'rotated');
     });
 
-    testWidgets('an expired saved session is cleared and shows the open drives', (tester) async {
+    testWidgets('an expired saved session is cleared and shows the front page', (tester) async {
       store.token = 'dead';
       await pumpApp(tester, api: api, store: store, startAtSignIn: false);
 
-      expect(find.byType(ExploreScreen), findsOneWidget);
+      expect(find.byType(LandingScreen), findsOneWidget);
       expect(store.token, isNull);
     });
 
@@ -198,7 +198,7 @@ void main() {
       await tester.tap(find.text('Sign out'));
       await tester.pumpAndSettle();
 
-      expect(find.byType(ExploreScreen), findsOneWidget);
+      expect(find.byType(LandingScreen), findsOneWidget);
       expect(store.token, isNull);
       expect(api.loggedOut, ['rotated']);
     });

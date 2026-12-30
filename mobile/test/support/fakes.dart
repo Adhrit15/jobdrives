@@ -224,6 +224,9 @@ Future<void> pumpApp(
   tester.view.devicePixelRatio = 1.0;
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(tester.view.reset);
+  // Reduced motion: everything appears in its final place, and the background stands still.
+  tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+  addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
   await tester.pumpWidget(
@@ -246,15 +249,15 @@ Future<void> pumpApp(
     ),
   );
   await tester.pumpAndSettle();
-  // Visitors land on the open drives; most tests start from the sign-in page instead.
+  // Visitors land on the front page; most tests start from the sign-in page instead.
   final router = ProviderScope.containerOf(tester.element(find.byType(JobDriveApp))).read(routerProvider);
-  if (startAtSignIn && router.state.matchedLocation == '/drives') {
+  if (startAtSignIn && router.state.matchedLocation == '/home') {
     router.go('/sign-in');
     await tester.pumpAndSettle();
   }
 }
 
-/// After signing out, people land on the open drives; this opens the sign-in page from there.
+/// After signing out, people land on the front page; this opens the sign-in page from there.
 Future<void> openSignIn(WidgetTester tester) async {
   ProviderScope.containerOf(tester.element(find.byType(JobDriveApp))).read(routerProvider).go('/sign-in');
   await tester.pumpAndSettle();

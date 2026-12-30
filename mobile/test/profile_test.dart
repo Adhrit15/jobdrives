@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jobdrive/features/seeker/explore_screen.dart';
+import 'package:jobdrive/features/home/landing_screen.dart';
 import 'package:jobdrive/core/auth/auth_controller.dart';
 import 'package:jobdrive/core/auth/session.dart';
 import 'package:jobdrive/core/auth/token_store.dart';
@@ -236,7 +236,7 @@ void main() {
 
       expect(profiles.deleted, isTrue);
       expect(store.token, isNull);
-      expect(find.byType(ExploreScreen), findsOneWidget);
+      expect(find.byType(LandingScreen), findsOneWidget);
       expect(find.text('Your account has been deleted'), findsOneWidget);
     });
 

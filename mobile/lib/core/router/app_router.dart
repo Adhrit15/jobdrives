@@ -16,6 +16,7 @@ import '../../features/seeker/public_drive_screen.dart';
 import '../../features/cv/cv_card.dart';
 import '../../features/drives/thread_screen.dart';
 import '../../features/home/home_screen.dart';
+import '../../features/home/landing_screen.dart';
 import '../../features/profile/onboarding_screen.dart';
 import '../../features/profile/profile_screen.dart';
 import '../../features/recruiter/drive_form_screen.dart';
@@ -27,12 +28,17 @@ import '../../features/seeker/notifications_view.dart';
 import '../../features/seeker/seeker_shell.dart';
 import '../auth/auth_controller.dart';
 import '../auth/session.dart';
+import '../widgets/motion.dart';
 
 const _signedOutPaths = {'/sign-in', '/sign-up', '/verify-email', '/forgot-password'};
 
 /// Readable by anyone, signed in or not.
 bool _openToAll(String location) =>
-    location == '/privacy' || location == '/terms' || location == '/drives' || location.startsWith('/drive/');
+    location == '/home' ||
+    location == '/privacy' ||
+    location == '/terms' ||
+    location == '/drives' ||
+    location.startsWith('/drive/');
 
 /// A drive a signed-out visitor opened from a shared link; they land on it after signing in.
 String? returnToDrive;
@@ -46,8 +52,8 @@ String? authRedirect(AuthState auth, String location) {
     case AuthRestoring():
       return location == '/splash' ? null : '/splash';
     case SignedOut():
-      // Visitors start on the open drives; only enrolling (or running drives) needs an account.
-      return _signedOutPaths.contains(location) || _openToAll(location) ? null : '/drives';
+      // Visitors start on the front page; only applying, enrolling or hiring needs an account.
+      return _signedOutPaths.contains(location) || _openToAll(location) ? null : '/home';
     case SignedIn(:final user):
       // A temporary password must be replaced before anything else.
       if (user.mustChangePassword) return location == '/change-password' ? null : '/change-password';
@@ -65,7 +71,7 @@ String? authRedirect(AuthState auth, String location) {
         return '${user.role.homePath}/drives/$id';
       }
       // Signed-in people browse drives in their own area.
-      if (location == '/drives') return user.role.homePath;
+      if (location == '/drives' || location == '/home') return user.role.homePath;
       // Seekers set up their profile before anything else; eligibility needs it.
       if (!user.isStaff) {
         if (!user.profileComplete) return location == '/onboarding' ? null : '/onboarding';
@@ -119,68 +125,79 @@ final routerProvider = Provider<GoRouter>((ref) {
       return authRedirect(auth, location);
     },
     routes: [
-      GoRoute(path: '/splash', builder: (_, _) => const SplashScreen()),
-      GoRoute(path: '/sign-in', builder: (_, _) => const SignInScreen()),
-      GoRoute(path: '/sign-up', builder: (_, _) => const SignInScreen(startWithSignUp: true)),
+      GoRoute(path: '/home', pageBuilder: (c, s) => fluidPage(c, s, const LandingScreen())),
+      GoRoute(path: '/splash', pageBuilder: (c, s) => fluidPage(c, s, const SplashScreen())),
+      GoRoute(path: '/sign-in', pageBuilder: (c, s) => fluidPage(c, s, const SignInScreen())),
+      GoRoute(
+        path: '/sign-up',
+        pageBuilder: (c, s) =>
+            fluidPage(c, s, SignInScreen(startWithSignUp: true, hiring: s.uri.queryParameters['as'] == 'recruiter')),
+      ),
       GoRoute(
         path: '/verify-email',
         redirect: (_, state) => state.extra is EmailCode ? null : '/sign-in',
-        builder: (_, state) => VerifyEmailScreen(code: state.extra! as EmailCode),
+        pageBuilder: (c, s) => fluidPage(c, s, VerifyEmailScreen(code: s.extra! as EmailCode)),
       ),
       GoRoute(
         path: '/forgot-password',
-        builder: (_, state) => ForgotPasswordScreen(email: state.extra is String ? state.extra! as String : ''),
+        pageBuilder: (c, s) =>
+            fluidPage(c, s, ForgotPasswordScreen(email: s.extra is String ? s.extra! as String : '')),
       ),
-      GoRoute(path: '/privacy', builder: (_, _) => const LegalScreen.privacy()),
-      GoRoute(path: '/terms', builder: (_, _) => const LegalScreen.terms()),
-      GoRoute(path: '/drives', builder: (_, _) => const ExploreScreen()),
+      GoRoute(path: '/privacy', pageBuilder: (c, s) => fluidPage(c, s, const LegalScreen.privacy())),
+      GoRoute(path: '/terms', pageBuilder: (c, s) => fluidPage(c, s, const LegalScreen.terms())),
+      GoRoute(
+        path: '/drives',
+        pageBuilder: (c, s) => fluidPage(c, s, ExploreScreen(show: s.uri.queryParameters['show'])),
+      ),
       GoRoute(
         path: '/drive/:id',
-        builder: (_, s) => PublicDriveScreen(driveId: s.pathParameters['id']!),
+        pageBuilder: (c, s) => fluidPage(c, s, PublicDriveScreen(driveId: s.pathParameters['id']!)),
       ),
-      GoRoute(path: '/change-password', builder: (_, _) => const ChangePasswordScreen()),
-      GoRoute(path: '/onboarding', builder: (_, _) => const OnboardingScreen()),
+      GoRoute(path: '/change-password', pageBuilder: (c, s) => fluidPage(c, s, const ChangePasswordScreen())),
+      GoRoute(path: '/onboarding', pageBuilder: (c, s) => fluidPage(c, s, const OnboardingScreen())),
       GoRoute(
         path: Role.admin.homePath,
-        builder: (_, s) => AdminHomeScreen(storageResult: s.uri.queryParameters['storage']),
+        pageBuilder: (c, s) => fluidPage(c, s, AdminHomeScreen(storageResult: s.uri.queryParameters['storage'])),
       ),
       GoRoute(
         path: Role.seeker.homePath,
-        builder: (_, _) => const SeekerShell(),
+        pageBuilder: (c, s) => fluidPage(c, s, const SeekerShell()),
         routes: [
-          GoRoute(path: 'profile', builder: (_, _) => const ProfileScreen()),
-          GoRoute(path: 'cv', builder: (_, _) => const CvScreen()),
+          GoRoute(path: 'profile', pageBuilder: (c, s) => fluidPage(c, s, const ProfileScreen())),
+          GoRoute(path: 'cv', pageBuilder: (c, s) => fluidPage(c, s, const CvScreen())),
           GoRoute(
             path: 'drives/:id',
-            builder: (_, s) => DriveDetailScreen(driveId: s.pathParameters['id']!),
+            pageBuilder: (c, s) => fluidPage(c, s, DriveDetailScreen(driveId: s.pathParameters['id']!)),
           ),
           GoRoute(
             path: 'enrollments/:id/messages',
-            builder: (_, s) => ThreadScreen(enrollmentId: s.pathParameters['id']!, asRecruiter: false),
+            pageBuilder: (c, s) =>
+                fluidPage(c, s, ThreadScreen(enrollmentId: s.pathParameters['id']!, asRecruiter: false)),
           ),
         ],
       ),
       GoRoute(
         path: Role.recruiter.homePath,
-        builder: (_, _) => const RecruiterHomeScreen(),
+        pageBuilder: (c, s) => fluidPage(c, s, const RecruiterHomeScreen()),
         routes: [
-          GoRoute(path: 'drives/new', builder: (_, _) => const DriveFormScreen()),
-          GoRoute(path: 'jobs/new', builder: (_, _) => const JobFormScreen()),
+          GoRoute(path: 'drives/new', pageBuilder: (c, s) => fluidPage(c, s, const DriveFormScreen())),
+          GoRoute(path: 'jobs/new', pageBuilder: (c, s) => fluidPage(c, s, const JobFormScreen())),
           GoRoute(
             path: 'drives/:id',
-            builder: (_, s) => RecruiterDriveScreen(driveId: s.pathParameters['id']!),
+            pageBuilder: (c, s) => fluidPage(c, s, RecruiterDriveScreen(driveId: s.pathParameters['id']!)),
           ),
           GoRoute(
             path: 'enrollments/:id/messages',
-            builder: (_, s) => ThreadScreen(enrollmentId: s.pathParameters['id']!, asRecruiter: true),
+            pageBuilder: (c, s) =>
+                fluidPage(c, s, ThreadScreen(enrollmentId: s.pathParameters['id']!, asRecruiter: true)),
           ),
-          GoRoute(path: 'alerts', builder: (_, _) => const NotificationsScreen()),
-          GoRoute(path: 'setup', builder: (_, _) => const CompanySetupScreen()),
+          GoRoute(path: 'alerts', pageBuilder: (c, s) => fluidPage(c, s, const NotificationsScreen())),
+          GoRoute(path: 'setup', pageBuilder: (c, s) => fluidPage(c, s, const CompanySetupScreen())),
           GoRoute(
             path: 'company',
-            builder: (_, s) => CompanyScreen(driveResult: s.uri.queryParameters['drive']),
+            pageBuilder: (c, s) => fluidPage(c, s, CompanyScreen(driveResult: s.uri.queryParameters['drive'])),
           ),
-          GoRoute(path: 'cv-bank', builder: (_, _) => const CvBankScreen()),
+          GoRoute(path: 'cv-bank', pageBuilder: (c, s) => fluidPage(c, s, const CvBankScreen())),
         ],
       ),
     ],

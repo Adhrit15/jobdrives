@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/auth/auth_controller.dart';
 import '../../core/widgets/async_view.dart';
+import '../../core/widgets/motion.dart';
 import '../drives/drive_api.dart';
 import '../drives/drive_models.dart';
 
@@ -113,6 +114,6 @@ class NotificationsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Alerts')),
-    body: const SafeArea(child: NotificationsView()),
+    body: const SafeArea(child: PageWidth(max: 760, child: NotificationsView())),
   );
 }

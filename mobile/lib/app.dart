@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
+import 'core/widgets/motion.dart';
 
 class JobDriveApp extends ConsumerWidget {
   const JobDriveApp({super.key});
@@ -12,9 +13,10 @@ class JobDriveApp extends ConsumerWidget {
     return MaterialApp.router(
       title: 'JobDrives by BhaskyITSolutions',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
+      theme: AppTheme.dark(),
       routerConfig: ref.watch(routerProvider),
+      // One background behind every page; pages and their surfaces are translucent.
+      builder: (_, child) => AuroraBackground(child: child!),
     );
   }
 }

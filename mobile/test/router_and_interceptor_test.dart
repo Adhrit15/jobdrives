@@ -50,16 +50,18 @@ void main() {
     });
 
     test('signed-out visitors browse open drives and sign-in pages only', () {
-      expect(authRedirect(const SignedOut(), '/admin'), '/drives');
+      expect(authRedirect(const SignedOut(), '/admin'), '/home');
+      expect(authRedirect(const SignedOut(), '/home'), isNull);
       expect(authRedirect(const SignedOut(), '/drives'), isNull);
       expect(authRedirect(const SignedOut(), '/drive/d1'), isNull);
       expect(authRedirect(const SignedOut(), '/sign-up'), isNull);
       expect(authRedirect(const SignedOut(), '/forgot-password'), isNull);
-      expect(authRedirect(const SignedOut(), '/staff-sign-in'), '/drives');
+      expect(authRedirect(const SignedOut(), '/staff-sign-in'), '/home');
     });
 
     test('signed-in people browse drives in their own area', () {
       expect(authRedirect(seeker, '/drives'), '/seeker');
+      expect(authRedirect(seeker, '/home'), '/seeker');
       expect(authRedirect(admin, '/drives'), '/admin');
     });
 

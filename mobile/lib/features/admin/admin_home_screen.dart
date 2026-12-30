@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/auth/auth_controller.dart';
 import '../../core/widgets/brand.dart';
+import '../../core/widgets/motion.dart';
 import '../share/share_site.dart';
 import 'audit_tab.dart';
 import 'companies_tab.dart';
@@ -88,13 +89,15 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
           : body,
       bottomNavigationBar: wide
           ? const CreditFooter()
-          : NavigationBar(
-              selectedIndex: _tab,
-              onDestinationSelected: (i) => setState(() => _tab = i),
-              destinations: [
-                for (var i = 0; i < _titles.length; i++)
-                  NavigationDestination(icon: Icon(_icons[i]), label: _titles[i]),
-              ],
+          : GlassDock(
+              child: NavigationBar(
+                selectedIndex: _tab,
+                onDestinationSelected: (i) => setState(() => _tab = i),
+                destinations: [
+                  for (var i = 0; i < _titles.length; i++)
+                    NavigationDestination(icon: Icon(_icons[i]), label: _titles[i]),
+                ],
+              ),
             ),
     );
   }

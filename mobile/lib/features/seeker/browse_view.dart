@@ -6,6 +6,7 @@ import '../../core/auth/auth_controller.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/async_view.dart';
 import '../../core/widgets/brand.dart';
+import '../../core/widgets/motion.dart';
 import '../drives/drive_api.dart';
 import '../drives/drive_models.dart';
 import '../drives/drive_widgets.dart';
@@ -52,47 +53,22 @@ class _BrowseViewState extends ConsumerState<BrowseView> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Eyebrow(name == null ? 'Welcome' : 'Hello, ${name.split(' ').first}', onDark: true),
+                Eyebrow(name == null ? 'Welcome' : 'Hello, ${name.split(' ').first}'),
                 const SizedBox(height: 6),
-                Text(
+                GradientText(
                   count == null
                       ? 'Find your next job.'
                       : count == 1
                       ? '1 opening for you.'
                       : '$count openings for you.',
-                  style: text.headlineMedium?.copyWith(color: Colors.white),
+                  style: text.displaySmall,
                 ),
                 const SizedBox(height: 16),
-                TextField(
+                SearchField(
                   controller: _search,
-                  textInputAction: TextInputAction.search,
-                  decoration: InputDecoration(
-                    hintText: 'Search jobs or drives',
-                    labelText: 'Search jobs or drives',
-                    floatingLabelBehavior: FloatingLabelBehavior.never,
-                    fillColor: Colors.white,
-                    prefixIcon: const Icon(Icons.search, color: Brand.ink),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide.none,
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(color: Brand.lime, width: 2),
-                    ),
-                    suffixIcon: filters.query.isEmpty
-                        ? null
-                        : IconButton(
-                            tooltip: 'Clear search',
-                            icon: const Icon(Icons.close, color: Brand.ink),
-                            onPressed: () {
-                              _search.clear();
-                              _update(filters.copyWith(query: ''));
-                            },
-                          ),
-                  ),
-                  style: const TextStyle(color: Brand.ink),
-                  onSubmitted: (v) => _update(filters.copyWith(query: v)),
+                  label: 'Search jobs or drives',
+                  active: filters.query.isNotEmpty,
+                  onSearch: (v) => _update(filters.copyWith(query: v)),
                 ),
               ],
             ),
@@ -157,7 +133,8 @@ class _BrowseViewState extends ConsumerState<BrowseView> {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: AsyncView<Browse>(
               value: browse,
-              loadingLabel: 'Loading drives',
+              cards: true,
+              loadingLabel: 'Loading openings',
               onRetry: () => ref.invalidate(browseProvider),
               data: (b) => Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -174,8 +151,16 @@ class _BrowseViewState extends ConsumerState<BrowseView> {
                         style: text.bodyLarge,
                       ),
                     ),
-                  for (final d in b.drives.where((x) => _show.accepts(x.drive)))
-                    DriveCard(item: d, onTap: () => context.push('/seeker/drives/${d.drive.id}')),
+                  CardColumns(
+                    children: [
+                      for (final (i, d) in b.drives.where((x) => _show.accepts(x.drive)).indexed)
+                        Reveal(
+                          key: ValueKey(d.drive.id),
+                          index: i,
+                          child: DriveCard(item: d, onTap: () => context.push('/seeker/drives/${d.drive.id}')),
+                        ),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -195,19 +180,19 @@ class _AddCvBanner extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Brand.lime, borderRadius: BorderRadius.circular(18)),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(colors: [Brand.lime.withValues(alpha: 0.22), Brand.aqua.withValues(alpha: 0.12)]),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: Brand.lime.withValues(alpha: 0.45)),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('See how well you match', style: text.titleMedium?.copyWith(color: Brand.ink)),
+          Text('See how well you match', style: text.titleLarge),
           const SizedBox(height: 4),
-          Text(
-            'Upload your CV to get a profile match for every role. You need a CV to apply.',
-            style: text.bodyMedium?.copyWith(color: Brand.ink),
-          ),
+          Text('Upload your CV to get a profile match for every role. You need a CV to apply.', style: text.bodyMedium),
           const SizedBox(height: 12),
           FilledButton.icon(
-            style: FilledButton.styleFrom(backgroundColor: Brand.ink, foregroundColor: Colors.white),
             onPressed: () => context.push('/seeker/cv'),
             icon: const Icon(Icons.upload_file),
             label: const Text('Add your CV'),
@@ -231,60 +216,58 @@ class DriveCard extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final me = item.myEnrollment;
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  PostingTile(drive: d),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Eyebrow(d.companyName),
-                        const SizedBox(height: 2),
-                        Text(d.title, style: text.titleMedium),
-                      ],
-                    ),
+    return HoverCard(
+      accent: d.isJob ? Brand.lime : Brand.aqua,
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                PostingTile(drive: d),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Eyebrow(d.companyName),
+                      const SizedBox(height: 2),
+                      Text(d.title, style: text.titleMedium),
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                  if (item.bestScore != null)
-                    ScoreBadge(score: item.bestScore!)
-                  else if (!item.eligibleForAny)
-                    const StatusPill(label: 'Not eligible', tone: PillTone.muted),
-                ],
-              ),
-              const SizedBox(height: 12),
-              PostingFacts(drive: d),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (final r in d.roles)
-                    Chip(
-                      label: Text(
-                        d.isJob ? '${r.openings} opening${r.openings == 1 ? '' : 's'}' : '${r.name} · ${r.openings}',
-                      ),
-                      visualDensity: VisualDensity.compact,
-                      backgroundColor: scheme.surfaceContainerLow,
-                    ),
-                ],
-              ),
-              if (me != null && (me.isActive || d.isJob)) ...[
-                const SizedBox(height: 10),
-                EnrollmentStatusPill(status: me.status, waitlistPosition: me.waitlistPosition, job: d.isJob),
+                ),
+                const SizedBox(width: 8),
+                if (item.bestScore != null)
+                  ScoreBadge(score: item.bestScore!)
+                else if (!item.eligibleForAny)
+                  const StatusPill(label: 'Not eligible', tone: PillTone.muted),
               ],
+            ),
+            const SizedBox(height: 12),
+            PostingFacts(drive: d),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final r in d.roles)
+                  Chip(
+                    label: Text(
+                      d.isJob ? '${r.openings} opening${r.openings == 1 ? '' : 's'}' : '${r.name} · ${r.openings}',
+                    ),
+                    visualDensity: VisualDensity.compact,
+                    backgroundColor: scheme.surfaceContainerLow,
+                  ),
+              ],
+            ),
+            if (me != null && (me.isActive || d.isJob)) ...[
+              const SizedBox(height: 10),
+              EnrollmentStatusPill(status: me.status, waitlistPosition: me.waitlistPosition, job: d.isJob),
             ],
-          ),
+          ],
         ),
       ),
     );

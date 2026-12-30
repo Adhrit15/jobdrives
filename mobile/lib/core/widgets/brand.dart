@@ -11,7 +11,7 @@ class BrandMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = TextStyle(fontSize: size, fontWeight: FontWeight.w900, letterSpacing: -0.6, height: 1);
+    final style = TextStyle(fontSize: size, fontWeight: FontWeight.w900, letterSpacing: -size * 0.04, height: 1);
     return Semantics(
       label: 'JobDrives',
       excludeSemantics: true,
@@ -25,7 +25,10 @@ class BrandMark extends StatelessWidget {
             Container(
               width: size * 0.95,
               height: size * 0.95,
-              decoration: BoxDecoration(color: Brand.lime, borderRadius: BorderRadius.circular(size * 0.22)),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(colors: [Brand.lime, Brand.mint]),
+                borderRadius: BorderRadius.circular(size * 0.26),
+              ),
               alignment: Alignment.center,
               child: Icon(Icons.north_east_rounded, size: size * 0.7, color: Brand.ink),
             ),
@@ -47,7 +50,7 @@ class BrandMark extends StatelessWidget {
   }
 }
 
-/// A charcoal block at the top of a screen, with rounded lower corners.
+/// The opening block of a screen: headline and search, straight on the background.
 class HeroBand extends StatelessWidget {
   const HeroBand({super.key, required this.child, this.padding = const EdgeInsets.fromLTRB(20, 20, 20, 28)});
 
@@ -55,38 +58,19 @@ class HeroBand extends StatelessWidget {
   final EdgeInsets padding;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      decoration: const BoxDecoration(
-        color: Brand.ink,
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
-      ),
-      padding: padding,
-      child: DefaultTextStyle.merge(
-        style: const TextStyle(color: Colors.white),
-        child: child,
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Padding(padding: padding, child: child);
 }
 
-/// A small uppercase label, e.g. above a headline. Lime on charcoal, deep green on paper.
+/// The company behind a posting, above its title.
 class Eyebrow extends StatelessWidget {
-  const Eyebrow(this.text, {super.key, this.onDark = false});
+  const Eyebrow(this.text, {super.key, this.color = Brand.lime});
 
   final String text;
-  final bool onDark;
+  final Color color;
 
   @override
-  Widget build(BuildContext context) => Text(
-    text.toUpperCase(),
-    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-      color: onDark ? Brand.lime : (Theme.of(context).brightness == Brightness.light ? Brand.limeDeep : Brand.lime),
-      letterSpacing: 1.4,
-      fontWeight: FontWeight.w800,
-    ),
-  );
+  Widget build(BuildContext context) =>
+      Text(text, style: Theme.of(context).textTheme.labelLarge?.copyWith(color: color, letterSpacing: 0.1));
 }
 
 /// The company behind JobDrives. Shown on every screen (D-79).
@@ -95,16 +79,10 @@ const companyUrl = 'https://mybitsolutions.com/';
 
 /// "Built by BhaskyITSolutions", linking to the company's website.
 class BuiltByCredit extends StatelessWidget {
-  const BuiltByCredit({super.key, this.onDark = false});
-
-  final bool onDark;
+  const BuiltByCredit({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final muted = onDark ? Brand.onDarkMuted : Theme.of(context).colorScheme.onSurfaceVariant;
-    final strong = onDark
-        ? Brand.lime
-        : (Theme.of(context).brightness == Brightness.light ? Brand.limeDeep : Brand.lime);
     return Semantics(
       link: true,
       label: 'Built by $companyName. Opens their website.',
@@ -116,12 +94,12 @@ class BuiltByCredit extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
           child: Text.rich(
             TextSpan(
-              style: TextStyle(fontSize: 12, color: muted, letterSpacing: 0.2),
-              children: [
-                const TextSpan(text: 'Built by '),
+              style: const TextStyle(fontSize: 12, color: Brand.onDarkMuted, letterSpacing: 0.2),
+              children: const [
+                TextSpan(text: 'Built by '),
                 TextSpan(
                   text: companyName,
-                  style: TextStyle(fontWeight: FontWeight.w800, color: strong),
+                  style: TextStyle(fontWeight: FontWeight.w800, color: Brand.lime),
                 ),
               ],
             ),
@@ -137,11 +115,8 @@ class CreditFooter extends StatelessWidget {
   const CreditFooter({super.key});
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: Theme.of(context).colorScheme.surfaceContainerLow,
-    child: SafeArea(
-      top: false,
-      child: SizedBox(height: 28, child: Center(child: BuiltByCredit())),
-    ),
+  Widget build(BuildContext context) => const SafeArea(
+    top: false,
+    child: SizedBox(height: 32, child: Center(child: BuiltByCredit())),
   );
 }
