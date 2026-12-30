@@ -15,7 +15,7 @@ void main() {
     store = MemoryTokenStore();
   });
 
-  const headline = 'Every walk-in drive, one place';
+  const headline = 'Jobs and walk-in drives, one place';
 
   Finder field(String label) => find.widgetWithText(TextFormField, label);
 
