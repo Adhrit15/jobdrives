@@ -104,7 +104,7 @@ class PublicDriveController {
 
 	private DriveView published(UUID id) {
 		return drives.view(id)
-			.filter(v -> !"DRAFT".equals(v.status()))
+			.filter(v -> !"DRAFT".equals(v.status()) && drives.companyRecruiting(id))
 			.orElseThrow(DriveService::notFound);
 	}
 

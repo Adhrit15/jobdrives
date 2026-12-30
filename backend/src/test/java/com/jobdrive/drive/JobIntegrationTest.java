@@ -224,4 +224,27 @@ class JobIntegrationTest extends IntegrationTest {
 		api.post(JOBS, fx.seekerWithCv(), Fixtures.json(job())).andExpect(status().isForbidden());
 	}
 
+	@Test
+	void pausingACompanyHidesItsPostingsAndStopsNewApplications() throws Exception {
+		String admin = fx.admin();
+		String company = fx.company(admin);
+		recruiter = fx.recruiter(admin, company);
+		String word = "Yota" + System.nanoTime();
+		String job = openJob("title", word);
+		String id = Api.read(job, "$.id");
+		String seeker = fx.seekerWithCv();
+		String list = "/api/v1/public/drives?kind=ALL&q=" + word;
+		api.get(list, null).andExpect(jsonPath("$.length()").value(1));
+
+		api.patch("/api/v1/admin/companies/" + company, admin, "{\"active\":false}").andExpect(status().isOk());
+		api.get(list, null).andExpect(jsonPath("$.length()").value(0));
+		api.get("/api/v1/public/drives/" + id, null).andExpect(status().isNotFound());
+		api.get("/d/" + id, null).andExpect(status().isNotFound());
+		api.post("/api/v1/seeker/drives/" + id + "/enroll", seeker,
+				Fixtures.json(Map.of("roleId", (Object) Api.read(job, "$.roles[0].id")))).andExpect(status().isConflict());
+
+		api.patch("/api/v1/admin/companies/" + company, admin, "{\"active\":true}").andExpect(status().isOk());
+		api.get(list, null).andExpect(jsonPath("$.length()").value(1));
+	}
+
 }

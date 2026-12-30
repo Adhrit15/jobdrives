@@ -447,6 +447,9 @@ public class EnrollmentService {
 			throw new ApiException(HttpStatus.CONFLICT, "CV_REQUIRED", "Upload your CV first.");
 		}
 		DriveView v = drives.view(driveId).filter(x -> !"DRAFT".equals(x.status())).orElseThrow(DriveService::notFound);
+		if (!drives.companyRecruiting(driveId)) {
+			throw new ApiException(HttpStatus.CONFLICT, "DRIVE_CLOSED", "This company isn't recruiting on JobDrives now.");
+		}
 		DriveView.RoleView role = v.role(roleId);
 		if (role == null) {
 			throw new ApiException(HttpStatus.BAD_REQUEST, "ROLE_NOT_FOUND", v.isJob() ? "This job has changed. Reload the page." : "Choose a role from this drive.");

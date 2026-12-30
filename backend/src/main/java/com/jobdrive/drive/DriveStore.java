@@ -290,8 +290,20 @@ public class DriveStore {
 			.list();
 	}
 
+	/** Whether the drive's company may recruit now: approved and not paused by the platform admin (D-85). */
+	public boolean companyRecruiting(UUID driveId) {
+		return jdbc.sql("""
+				select exists(select 1 from drives d join companies c on c.id = d.company_id
+				              where d.id = :id and c.active and c.approval = 'APPROVED')
+				""").param("id", driveId).query(Boolean.class).single();
+	}
+
+	/** Open drives and jobs of companies that may recruit now. */
 	public List<UUID> openIds() {
-		return jdbc.sql("select id from drives where status = 'OPEN' order by starts_at, created_at")
+		return jdbc.sql("""
+				select d.id from drives d join companies c on c.id = d.company_id
+				where d.status = 'OPEN' and c.active and c.approval = 'APPROVED' order by d.starts_at, d.created_at
+				""")
 			.query(UUID.class)
 			.list();
 	}
