@@ -61,7 +61,7 @@ class _LandingScreenState extends ConsumerState<LandingScreen> {
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
-    final wide = size.width >= 900;
+    final wide = size.width >= 1000;
     final text = Theme.of(context).textTheme;
     final open = ref.watch(publicDrivesProvider('')).value;
     String? live(int i) {
@@ -256,7 +256,6 @@ class _Panel extends StatelessWidget {
                       height: 120 + 40 * t,
                       child: CustomPaint(painter: ChoiceArtPainter(c.art, c.color, t)),
                     ),
-                    if (live != null) Positioned(top: 26, left: 26, child: LivePill(live!, color: c.color)),
                     Positioned(
                       left: 26,
                       bottom: 24,
@@ -265,6 +264,7 @@ class _Panel extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          if (live != null) ...[LivePill(live!, color: c.color), const SizedBox(height: 10)],
                           SizedBox(
                             width: 230 + (openWidth - 282) * t,
                             child: Text(c.title, style: text.headlineLarge?.copyWith(color: Colors.white)),
